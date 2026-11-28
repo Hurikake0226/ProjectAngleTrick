@@ -136,3 +136,12 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+/[Aa]ssets/SceneSwitch/
+/[Aa]ssets/SceneSwitcher/
+
+/[Aa]ssets/!IgnoreAssets/*
+!/[Aa]ssets/!IgnoreAssets/.gitkeep
+
+/[Aa]ssets/!Local/*
+!/[Aa]ssets/!Local/.gitkeep
