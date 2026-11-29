@@ -7,6 +7,7 @@
     "com.cysharp.unitask": "https://github.com/Cysharp/UniTask.git?path=src/UniTask/Assets/Plugins/UniTask",
     "com.github-glitchenzo.nugetforunity": "https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity",
     "com.unity.burst": "2.0.0",
+    "com.unity.cinemachine": "6.7.0",
     "com.unity.collab-proxy": "2.14.0",
     "com.unity.collections": "6.7.0",
     "com.unity.ide.rider": "3.0.40",
