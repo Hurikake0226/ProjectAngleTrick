@@ -1,0 +1,22 @@
+{
+    "name": "AT.Gameplay.DI",
+    "rootNamespace": "AT.Gameplay.DI",
+    "references": [
+        "GUID:b0214a6008ed146ff8f122a6a9c2f6cc",
+        "GUID:fbdffef685814cc88d6dab2a426e49d2",
+        "AT.Camera.Core",
+        "AT.Block",
+        "AT.Player",
+        "AT.Crystal",
+        "AT.Gimmick"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

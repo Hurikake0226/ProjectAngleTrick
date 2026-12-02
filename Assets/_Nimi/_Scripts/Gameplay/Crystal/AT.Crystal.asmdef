@@ -1,0 +1,9 @@
+{
+    "name": "AT.Crystal",
+    "rootNamespace": "AT.Crystal",
+    "references": [
+        "AT.Block",
+        "AT.Player",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ]
+}

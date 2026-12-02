@@ -1,0 +1,5 @@
+{
+    "name": "AT.Camera.Core",
+    "rootNamespace": "AT.Camera.Core",
+    "references": []
+}

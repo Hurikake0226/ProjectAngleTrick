@@ -1,0 +1,11 @@
+{
+    "name": "AT.Gimmick",
+    "rootNamespace": "AT.Gimmick",
+    "references": [
+        "AT.Block",
+        "AT.Camera.Core",
+        "AT.Crystal",
+        "AT.Player",
+        "Unity.InputSystem"
+    ]
+}

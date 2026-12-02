@@ -1,0 +1,7 @@
+{
+    "name": "AT.Gameplay.Input",
+    "rootNamespace": "AT.Gameplay.Input",
+    "references": [
+        "Unity.InputSystem"
+    ]
+}

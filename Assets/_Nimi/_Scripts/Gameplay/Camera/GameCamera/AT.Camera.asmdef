@@ -1,0 +1,13 @@
+{
+    "name": "AT.Camera",
+    "rootNamespace": "AT.Camera",
+    "references": [
+        "AT.Camera.Core",
+        "AT.Gameplay.Input",
+        "Unity.InputSystem",
+        "Unity.Cinemachine",
+        "Alchemy",
+        "UniTask",
+        "LitMotion"
+    ]
+}

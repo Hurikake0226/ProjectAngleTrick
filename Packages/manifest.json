@@ -16,6 +16,7 @@
     "com.unity.inputsystem": "6.7.0",
     "com.unity.mathematics": "1.4.0",
     "com.unity.pipeline": "1.0.1",
+    "com.unity.probuilder": "6.1.4",
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.ugui": "2.7.0",
     "hurikake0226.sceneswitchertoolbar": "https://github.com/Hurikake0226/SceneSwitcherToolbar.git?path=/Packages/hurikake0226.sceneswitchertoolbar",

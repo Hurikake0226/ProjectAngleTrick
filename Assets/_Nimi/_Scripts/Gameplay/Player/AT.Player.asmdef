@@ -1,0 +1,10 @@
+{
+    "name": "AT.Player",
+    "rootNamespace": "AT.Player",
+    "references": [
+        "AT.Block",
+        "AT.Camera.Core",
+        "AT.Gameplay.Input",
+        "Unity.InputSystem"
+    ]
+}
