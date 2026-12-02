@@ -8,10 +8,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 343284990747054805, guid: c7c1cbeffdb60e54c8c5f9d38240a9df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 6cc004f628fe55543b8ee6d4f9241046, type: 2}
     - target: {fileID: 2825375899528687466, guid: c7c1cbeffdb60e54c8c5f9d38240a9df, type: 3}
       propertyPath: m_Name
       value: Block_normal_blue Variant

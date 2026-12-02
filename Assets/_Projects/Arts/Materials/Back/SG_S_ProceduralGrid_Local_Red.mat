@@ -53,7 +53,7 @@ Material:
     m_Floats:
     - Boolean_a1588f281f4343ff8b59f75c07bd6dc0: 0
     - Checker_Contrast: 1.5
-    - Checker_Size: 0
+    - Checker_Size: 100
     - Metallic: 0
     - Primary_Grid_Line_Width: 0
     - Primary_Grid_Size: 50

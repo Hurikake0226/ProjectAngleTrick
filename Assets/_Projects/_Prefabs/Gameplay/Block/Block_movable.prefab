@@ -77,7 +77,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0b3ecb19c9ebdb043909734874d58b1d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: AT.Gimmick::AT.Gimmick.BlockDragMovement
-  _axes: 7
+  _axes: -1
   _minimumOffset: {x: -3, y: -3, z: -3}
   _maximumOffset: {x: 3, y: 3, z: 3}
   _snapInterval: 1
