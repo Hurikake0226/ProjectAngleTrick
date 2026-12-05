@@ -2,10 +2,7 @@
     "name": "AT.Block",
     "rootNamespace": "AT.Block.Test",
     "references": [
-        "AT.Camera.Core",
-        "Unity.Burst",
-        "Unity.Collections",
-        "Unity.Mathematics"
+        "AT.Camera.Core"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

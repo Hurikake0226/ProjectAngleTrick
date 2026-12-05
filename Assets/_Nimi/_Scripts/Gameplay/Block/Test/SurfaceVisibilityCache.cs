@@ -4,7 +4,10 @@ using UnityEngine;
 
 namespace AT.Block
 {
-    /// <summary>24視点で歩行面の代表点の奥行きと遮蔽を保持します。</summary>
+    /// <summary>
+    /// 各歩行面の中央付近を、カメラ24視点から見えるか調べて覚えておきます。
+    /// Scene ビューで隠れている面を色分けするために使います。クリックした瞬間の判定は BlockConnectionStage が行います。
+    /// </summary>
     internal sealed class SurfaceVisibilityCache
     {
         private readonly Dictionary<BlockAuthoring, Bounds> _blockBounds = new();
@@ -16,6 +19,7 @@ namespace AT.Block
         private readonly List<Collider> _colliders = new();
         private readonly List<SurfaceId> _removed = new();
 
+        // ステージの初回計算では、全ての視点から全ての歩行面を調べます。
         public void Rebuild(IEnumerable<BlockAuthoring> blocks, IReadOnlyDictionary<SurfaceId, WalkableSurface> surfaces,
             int layerMask, float rayDistance)
         {
@@ -38,6 +42,7 @@ namespace AT.Block
             }
         }
 
+        // ブロックが動いたときは、その面と、他のブロックに隠れたり見えるようになったりする面を調べ直します。
         public void Refresh(IReadOnlyList<BlockAuthoring> changed, IReadOnlyDictionary<SurfaceId, WalkableSurface> surfaces,
             HashSet<SurfaceId> dirtySurfaces, int layerMask, float rayDistance)
         {
@@ -51,6 +56,7 @@ namespace AT.Block
                     continue;
                 }
 
+                // 箱の移動前と移動後の両方を記録します。移動前の範囲では、奥の面が見えるようになったかを調べます。
                 if (_blockBounds.Remove(block, out Bounds before))
                 {
                     _dirtyBounds.Add(before);
@@ -91,7 +97,7 @@ namespace AT.Block
                     _dirtyProjections.Add(ProjectBounds(view, bounds));
                 }
 
-                // 遮蔽の影響はワールド距離では判断できないので、旧位置・新位置の投影範囲を検査します。
+                // 3D で離れていても画面で重なれば隠れます。面の代表点が移動前後の箱と画面で重なるかを見ます。
                 foreach (WalkableSurface surface in surfaces.Values)
                 {
                     Vector3 point = SelectablePoint(surface);
@@ -104,12 +110,14 @@ namespace AT.Block
             }
         }
 
+        // 計算済みなら、指定した面がその視点で見えるかと、視線方向の座標を返します。
         public bool TryGet(SurfaceId surface, CameraViewKey view, out (float Depth, bool Visible) sample)
         {
             sample = default;
             return _samples[view.Index]?.TryGetValue(surface, out sample) ?? false;
         }
 
+        // ブロック自身の Collider 全体を囲む箱を作ります。歩行面を隠しうる範囲を調べるためです。
         private bool CaptureBounds(BlockAuthoring block)
         {
             if (block == null || !block.isActiveAndEnabled)
@@ -154,6 +162,7 @@ namespace AT.Block
             return false;
         }
 
+        // カメラ側から面の代表点に向けて線を飛ばし、最初に当たる Collider と面の向きを確認します。
         private static void Sample(Dictionary<SurfaceId, (float Depth, bool Visible)> samples, WalkableSurface surface,
             CameraViewKey view, Vector3 point, int layerMask, float rayDistance)
         {
@@ -168,15 +177,17 @@ namespace AT.Block
         private static Vector3 SelectablePoint(WalkableSurface surface)
         {
             Vector3 point = surface.Anchor.position;
-            // 曲面の踊り場など、Pivot が面の端にある場合はクリックできる面の中央を調べます。
+            // 立つ位置が面の端にある場合も、Collider の中心を面まで移した点で、見えるかを調べます。
             return surface.Collider != null ? point + Vector3.ProjectOnPlane(surface.Collider.bounds.center - point, surface.Normal) : point;
         }
 
+        // 3D の点が画面上のどこに見えるかを、横と縦の2つの値で表します。
         private static Vector2 ProjectPoint(CameraViewKey view, Vector3 point)
         {
             return new Vector2(Vector3.Dot(view.Right - view.Forward, point), Vector3.Dot(view.Right + 2 * view.Up + view.Forward, point));
         }
 
+        // ブロックを囲む箱が、画面上でどこまで広がるかを長方形で表します。
         private static Rect ProjectBounds(CameraViewKey view, Bounds bounds)
         {
             Vector2 center = ProjectPoint(view, bounds.center);

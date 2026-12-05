@@ -61,8 +61,11 @@ namespace AT.Player
         private readonly Dictionary<(SurfaceId Surface, CameraViewKey View), Step> _previous = new();
         private int _nextSequence;
 
-        internal bool TryFind(BlockConnectionStage stage, WalkableSurface start, WalkableSurface destination, List<Step> path)
+        // クリックした面を優先します。階段や曲面では、同じブロックの別の面も移動先の候補にできます。
+        internal bool TryFind(BlockConnectionStage stage, WalkableSurface start, BlockAuthoring targetBlock,
+            WalkableSurface preferredSurface, List<Step> path, out WalkableSurface destination)
         {
+            destination = null;
             path.Clear();
             _previous.Clear();
             _costs.Clear();
@@ -71,6 +74,7 @@ namespace AT.Player
             var origin = (start.Id, stage.CurrentView);
             _costs.Add(origin, 0f);
             _frontier.Add(new FrontierEntry(0f, _nextSequence++, start, origin.Item2));
+            FrontierEntry? closestArrival = null;
 
             // 先に確定した低コストの経路だけを採用します。同コストは登録順で決まります。
             while (_frontier.Count > 0)
@@ -84,36 +88,63 @@ namespace AT.Player
                     continue;
                 }
 
-                if (current.Id.Equals(destination.Id))
+                if (current.Block == targetBlock)
                 {
-                    for (var node = state; !node.Equals(origin);)
+                    if (preferredSurface == null || current.Id.Equals(preferredSurface.Id))
                     {
-                        Step step = _previous[node];
-                        path.Add(step);
-                        node = (step.From.Id, step.DepartureView);
+                        destination = BuildPath(entry, origin, path);
+                        return true;
                     }
 
-                    path.Reverse();
-                    return true;
+                    // 先に見つけた面ほど移動コストが小さいため、別の面へ着く場合の候補として覚えておきます。
+                    if (preferredSurface.Type != WalkableSurfaceType.Normal)
+                    {
+                        closestArrival ??= entry;
+                    }
                 }
 
-                // 通常辺はこの視点の投影を使い、円弧の出口からは別の視点の投影を使います。
-                BlockConnectionGraph graph = stage.GetGraph(entry.View);
-                foreach (BlockConnectionGraph.Connection seam in graph.EnumerateConnectionsFrom(current))
-                {
-                    Consider(new Step(seam, entry.View), entry.Cost);
-                }
-
-                foreach (SurfacePassage passage in graph.EnumeratePassagesFrom(current))
-                {
-                    Consider(new Step(passage, entry.View), entry.Cost);
-                }
+                ExploreNextSteps(stage.GetGraph(entry.View), entry);
             }
 
-            return false;
+            if (closestArrival is not FrontierEntry arrival)
+            {
+                return false;
+            }
+
+            destination = BuildPath(arrival, origin, path);
+            return true;
         }
 
-        private void Consider(Step step, float currentCost)
+        // 到着面から「どこから来たか」を辿り、出発から到着の順に並べ直します。
+        private WalkableSurface BuildPath(FrontierEntry arrival, (SurfaceId, CameraViewKey) origin, List<Step> path)
+        {
+            for (var node = (arrival.Surface.Id, arrival.View); !node.Equals(origin);)
+            {
+                Step step = _previous[node];
+                path.Add(step);
+                node = (step.From.Id, step.DepartureView);
+            }
+
+            path.Reverse();
+            return arrival.Surface;
+        }
+
+        // 次の一歩には、縁を渡って別のブロックへ進む道と、同じ階段や曲面の中を進む道があります。
+        private void ExploreNextSteps(BlockConnectionGraph graph, FrontierEntry entry)
+        {
+            foreach (BlockConnectionGraph.Connection crossing in graph.EnumerateConnectionsFrom(entry.Surface))
+            {
+                RecordCheaperRoute(new Step(crossing, entry.View), entry.Cost);
+            }
+
+            foreach (SurfacePassage passage in graph.EnumeratePassagesFrom(entry.Surface))
+            {
+                RecordCheaperRoute(new Step(passage, entry.View), entry.Cost);
+            }
+        }
+
+        // 曲面を通ると視点が変わり、そこから渡れる先も変わるため、面と到着視点の組ごとに道を覚えます。
+        private void RecordCheaperRoute(Step step, float currentCost)
         {
             WalkableSurface next = step.To;
             var state = (next.Id, step.ArrivalView);

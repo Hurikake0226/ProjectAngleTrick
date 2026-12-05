@@ -401,7 +401,6 @@ GameObject:
   m_Component:
   - component: {fileID: 3874618260563480641}
   - component: {fileID: 2706585113920684795}
-  - component: {fileID: 7917183848153876537}
   m_Layer: 0
   m_Name: Block_normal_base
   m_TagString: Untagged
@@ -444,30 +443,6 @@ MonoBehaviour:
   - {fileID: 970107421619639603}
   - {fileID: 7466165396321752659}
   - {fileID: 7965338335820571215}
---- !u!114 &7917183848153876537
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2825375899528687466}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c418c1be7ecb4ff4085383692cf9d07d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AT.Block::AT.Block.BlockAuthoring
-  _pivot: {fileID: 7987539004163507996}
-  _edgeMarkers:
-  - {fileID: 777756557468365910}
-  - {fileID: 970107421619639603}
-  - {fileID: 7466165396321752659}
-  - {fileID: 7965338335820571215}
-  _selectionCollider: {fileID: 4991100161075448249}
-  _surfaces: []
-  _passages: []
-  _occupiedCells:
-    m_Position: {x: 0, y: 0, z: 0}
-    m_Size: {x: 1, y: 1, z: 1}
 --- !u!1 &3365063032589463186
 GameObject:
   m_ObjectHideFlags: 0

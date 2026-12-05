@@ -4,11 +4,11 @@
     "references": [
         "GUID:b0214a6008ed146ff8f122a6a9c2f6cc",
         "GUID:fbdffef685814cc88d6dab2a426e49d2",
-        "AT.Camera.Core",
-        "AT.Block",
-        "AT.Player",
-        "AT.Crystal",
-        "AT.Gimmick"
+        "GUID:cc450f2ef44407e4cbc1c7e599fbc02d",
+        "GUID:c89a5b690f83d794e9e068509c978d35",
+        "GUID:47a45cd249a733942a1571c8fdc807b5",
+        "GUID:6932ffde11b13254aa1563636ef03935",
+        "GUID:cd2cad3cc04001941846c60e4a566ab3"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,12 +1,14 @@
 {
     "name": "AT.Block.New",
-    "rootNamespace": "AT.Block",
+    "rootNamespace": "AT.Block.New",
     "references": [
         "GUID:2665a8d13d1b3f18800f46e256720795",
         "GUID:e0cd26848372d4e5c891c569017e11f1",
         "GUID:d8b63aba1907145bea998dd612889d6b",
+        "GUID:b0214a6008ed146ff8f122a6a9c2f6cc",
         "GUID:88be65f96b86746888c927a5c8ff3534",
-        "GUID:fbdffef685814cc88d6dab2a426e49d2"
+        "GUID:f51ebe6a0ceec4240a699833d6309b23",
+        "GUID:cc450f2ef44407e4cbc1c7e599fbc02d"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

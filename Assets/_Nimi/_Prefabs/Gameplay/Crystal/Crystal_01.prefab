@@ -156,8 +156,8 @@ Light:
   serializedVersion: 13
   m_Type: 2
   m_Color: {r: 1, g: 0.8620171, b: 0, a: 1}
-  m_Intensity: 0.75
-  m_Range: 10
+  m_Intensity: 0.5
+  m_Range: 1
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
@@ -247,6 +247,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8764890804117979397}
     m_Modifications:
+    - target: {fileID: 674072646722888538, guid: 83c77174404487a4081699613f712fbc, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 674072646722888538, guid: 83c77174404487a4081699613f712fbc, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 674072646722888538, guid: 83c77174404487a4081699613f712fbc, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.5
+      objectReference: {fileID: 0}
     - target: {fileID: 674072646722888538, guid: 83c77174404487a4081699613f712fbc, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

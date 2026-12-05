@@ -3,10 +3,13 @@ using UnityEngine;
 
 namespace AT.Block
 {
-    /// <summary>確定済みのブロック位置と直交姿勢です。位置の1単位は半マスです。</summary>
+    /// <summary>ステージが確定したブロックの位置と向きです。ブロックが埋めるマスを計算する基準になります。</summary>
     public readonly struct GridBlockPose
     {
+        /// <summary>ステージ共通の原点から数えた Pivot の位置です。数値の1が半マスです。</summary>
         public Vector3Int HalfGridPivot { get; }
+
+        /// <summary>ブロックの右・上・前が、ステージのどの軸を向いているかです。</summary>
         public CameraViewKey Basis { get; }
 
         internal GridBlockPose(Vector3Int halfGridPivot, CameraViewKey basis)

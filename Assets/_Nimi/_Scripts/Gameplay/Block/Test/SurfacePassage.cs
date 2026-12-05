@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace AT.Block
 {
+    /// <summary>Inspector で指定する通路の通行方向です。</summary>
     public enum PassageDirection
     {
         Both,
@@ -12,6 +13,7 @@ namespace AT.Block
         ExitToEntrance
     }
 
+    /// <summary>階段は経由点、内側・外側の曲面は90度の円弧に沿って移動します。</summary>
     public enum PassageKind
     {
         Stair,
@@ -19,7 +21,7 @@ namespace AT.Block
         OuterCurve
     }
 
-    /// <summary>同一ブロック内の入口・出口と、その間を移動する経路を指定します。</summary>
+    /// <summary>階段の下から上へ進むなど、同じブロックの中にある入口と出口を Inspector でつなぎます。</summary>
     [Serializable]
     public sealed class SurfacePassageAuthoring
     {
@@ -33,16 +35,30 @@ namespace AT.Block
         [SerializeField] private Transform _arcCenter;
         [SerializeField] private bool _alignCamera = true;
 
+        /// <summary>ブロックの Surfaces にある、入口側の面の番号です。</summary>
         public int Entrance => _entrance;
+
+        /// <summary>ブロックの Surfaces にある、出口側の面の番号です。</summary>
         public int Exit => _exit;
         public PassageDirection Direction => _direction;
+
+        /// <summary>階段を入口から出口へ歩くときに、足元が通る中間地点です。</summary>
         public IReadOnlyList<Transform> Waypoints => _waypoints;
+
+        /// <summary>通路を歩くときの移動速度に掛ける倍率です。</summary>
         public float SpeedMultiplier => Mathf.Max(0.01f, _speedMultiplier);
+
+        /// <summary>経路探索で別の道と比べるときの重みです。小さい経路ほど選ばれやすくなります。</summary>
         public float TraversalCost => Mathf.Max(0.01f, _traversalCost);
         public PassageKind Kind => _kind;
+
+        /// <summary>曲面を通る円弧の中心です。</summary>
         public Transform ArcCenter => _arcCenter;
+
+        /// <summary>曲面を出たときに、カメラの上方向を到着面に合わせる設定です。</summary>
         public bool AlignCamera => _alignCamera;
 
+        // 階段は上下の歩行面が平行で同じ向き、曲面は両端の歩行面が直角であることを確かめます。
         internal bool CanConnect(WalkableSurface from, WalkableSurface to)
         {
             if (_kind == PassageKind.Stair)
@@ -55,7 +71,8 @@ namespace AT.Block
                 return false;
             }
 
-            // 曲面の端点を法線から検証し、逆走でも同じ円弧の上に足元が来るようにします。
+            // 入口と出口が、指定した中心から同じ半径の円周上にあるかを確かめます。
+            // 内側の曲面では足元から頭が円の中心を向き、外側では中心から離れる方向を向きます。
             Vector3 start = from.Anchor.position - _arcCenter.position;
             Vector3 end = to.Anchor.position - _arcCenter.position;
             float sign = _kind == PassageKind.InnerCurve ? -1f : 1f;
@@ -67,7 +84,7 @@ namespace AT.Block
         }
     }
 
-    /// <summary>歩行面間を渡る有向リンクです。逆走する場合は経由点も逆順になります。</summary>
+    /// <summary>出発側と到着側が決まった通路1本です。双方向の階段は、上りと下りの通路を1本ずつ持ちます。</summary>
     public sealed class SurfacePassage
     {
         private readonly IReadOnlyList<Transform> _waypoints;
@@ -96,14 +113,16 @@ namespace AT.Block
             _alignCamera = source.AlignCamera;
         }
 
+        /// <summary>到着後に使うカメラの視点を調べます。カメラを追従させる曲面では、到着面の向きに合わせます。</summary>
         public CameraViewKey GetArrivalView(CameraViewKey departure)
         {
             return IsCurve && _alignCamera ? departure.AlignUp(To.Normal) : departure;
         }
 
-        /// <summary>90度の円弧を同じ進行度で評価し、足元の位置・接線・法線を返します。</summary>
+        /// <summary>入口を0、出口を1とし、90度の円弧上でのプレイヤーの足元と向きを求めます。</summary>
         public void SampleCurve(float progress, out Vector3 position, out Quaternion rotation)
         {
+            // 入口と出口の両方に沿う回転軸を求め、円の中心から入口への線を回して足元を決めます。
             Vector3 axis = Vector3.Cross(From.Normal, To.Normal);
             Quaternion frame = Quaternion.AngleAxis(90f * Mathf.Clamp01(progress), axis);
             Vector3 radial = frame * (From.Anchor.position - _arcCenter.position);
@@ -112,6 +131,7 @@ namespace AT.Block
             rotation = Quaternion.LookRotation(tangent, frame * (Vector3)From.Normal);
         }
 
+        /// <summary>この通路を進む順に中間地点を返します。下りは、上り用に設定した点を出口側から辿ります。</summary>
         public IEnumerable<Vector3> GetWaypoints()
         {
             int count = _waypoints?.Count ?? 0;

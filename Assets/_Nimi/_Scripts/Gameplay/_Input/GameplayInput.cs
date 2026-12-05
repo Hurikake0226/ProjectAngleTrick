@@ -195,7 +195,7 @@ namespace AT.Gameplay.Input
                 {
                     ""name"": """",
                     ""id"": ""2ad8beb8-4547-49bc-b2cb-764ff8ff1cb3"",
-                    ""path"": ""<Mouse>/middleButton"",
+                    ""path"": ""<Mouse>/rightButton"",
                     ""interactions"": """",
                     ""processors"": """",
                     ""groups"": """",

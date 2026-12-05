@@ -67,56 +67,5 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 5679310084798951901, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3833537296935863912}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
---- !u!4 &2499456608792538524 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 535830518106012920, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-  m_PrefabInstance: {fileID: 2720312229828317540}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &2520955789779683535 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 521369036095297963, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-  m_PrefabInstance: {fileID: 2720312229828317540}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &3150389257120799104 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1042605136867035364, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-  m_PrefabInstance: {fileID: 2720312229828317540}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &4707325971268492000 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7247335824016837508, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-  m_PrefabInstance: {fileID: 2720312229828317540}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &5111144669771201413 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7146671031183649505, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-  m_PrefabInstance: {fileID: 2720312229828317540}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &7714819964006129849 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 5679310084798951901, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
-  m_PrefabInstance: {fileID: 2720312229828317540}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &3833537296935863912
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7714819964006129849}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2d595d18636f01f44ae49b54363fd818, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AT.Block.New::AT.Block.BlockAuthoring
-  _pivot: {fileID: 2520955789779683535}
-  _edgeMarkers:
-  - {fileID: 5111144669771201413}
-  - {fileID: 4707325971268492000}
-  - {fileID: 3150389257120799104}
-  - {fileID: 2499456608792538524}

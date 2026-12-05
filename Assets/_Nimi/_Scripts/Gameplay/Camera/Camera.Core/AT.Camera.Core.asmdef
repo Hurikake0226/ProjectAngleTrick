@@ -1,5 +1,14 @@
 {
     "name": "AT.Camera.Core",
     "rootNamespace": "AT.Camera.Core",
-    "references": []
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }
