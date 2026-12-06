@@ -1,58 +1,259 @@
-using UnityEngine;
 using System.Collections.Generic;
-using VContainer;
-using AT.Camera.Core;
 
+using UnityEngine;
+
+using VContainer;
+
+using AT.Camera.Core;
 
 namespace AT.Block.New
 {
+    /// <summary>
+    /// プレイ用ブロックを集め、カメラの確定視点に対応する接続を用意します。
+    /// </summary>
+    [DisallowMultipleComponent]
     public class BlockConnectionStage : MonoBehaviour
     {
+        // 直線上でも接続点が分かるよう、共有位置を小さな球で表示します。
+        private const float ConnectionPointRadius = 0.05f;
+
+        // マーカー間を等分し、1区間おきに描いて奥行きの差を点線で示します。
+        private const int OpticalDepthSegmentCount = 16;
+
+        // カメラ制御が Awake で開始姿勢を設定する CinemachineCamera です。
+        [SerializeField] private Transform _projectionCamera;
+
+        // Console で接続先を確認したいブロックを Inspector から指定します。
+        [SerializeField] private BlockAuthoring _debugBlock;
+
+        // 参照の確認を通過したブロックを登録順に保持します。
         private readonly List<BlockAuthoring> _blocks = new List<BlockAuthoring>();
 
+        // このステージの接続計算に使う、VContainer 管理のサービスです。
+        private BlockConnectionService _connectionService;
 
-        [Inject] private ICameraDirectionService _camera;
-
-
+        // カメラの回転完了を受け取り、現在の確定視点を取得します。
+        private ICameraDirectionService _cameraDirectionService;
 
         /// <summary>
-        /// ステージ内のすべてのブロックを取得します。ブロックのIDは、辞書に登録された順序で割り当てられます。
+        /// 接続計算の対象を取得します。リストをコピーして返します。
         /// </summary>
         public IReadOnlyList<BlockAuthoring> Blocks => new List<BlockAuthoring>(_blocks);
 
-
-        private void Awake()
+        /// <summary>
+        /// GameplayLifetimeScope に登録された接続サービスとカメラを受け取ります。
+        /// </summary>
+        [Inject]
+        private void Construct(
+            BlockConnectionService connectionService, ICameraDirectionService cameraDirectionService)
         {
-            RegisterBlocks();
+            _connectionService = connectionService;
+            _cameraDirectionService = cameraDirectionService;
         }
 
-
-        // 子オブジェクトにあるブロックを取得する
-        private void RegisterBlocks()
+        /// <summary>
+        /// ブロックを一度登録し、開始視点の接続と回転完了の通知を用意します。
+        /// </summary>
+        private void Start()
         {
-            var rootBlocks = new List<BlockAuthoring>();
+            RegisterBlocks();
 
-            // シーン内のすべてのルートオブジェクトを取得し、それぞれのルートオブジェクトから子オブジェクトにあるBlockAuthoringコンポーネントを取得する
-            foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+            if (_connectionService == null || _cameraDirectionService == null)
             {
-                // ルートオブジェクトの子オブジェクトにあるBlockAuthoringコンポーネントを取得する
-                root.GetComponentsInChildren(true, rootBlocks);
+                Debug.LogError("GameplayLifetimeScope の Blocks と Camera Controller を確認してください。", this);
+                return;
+            }
 
-                // 取得したブロックを辞書に登録し、IDを割り当てる
-                foreach (BlockAuthoring block in rootBlocks)
+            if (_projectionCamera != null)
+            {
+                _cameraDirectionService.DirectionChangeCompleted += OnDirectionChangeCompleted;
+            }
+            else
+            {
+                Debug.LogWarning("Projection Camera が未設定なので、通常接続を計算します。", this);
+            }
+
+            RebuildConnections();
+        }
+
+        /// <summary>
+        /// ステージの破棄時に通知を解除し、以降の回転でこのステージが呼ばれないようにします。
+        /// </summary>
+        private void OnDestroy()
+        {
+            if (_cameraDirectionService != null)
+            {
+                _cameraDirectionService.DirectionChangeCompleted -= OnDirectionChangeCompleted;
+            }
+        }
+
+        /// <summary>
+        /// 回転完了の通知を受け取り、新しいカメラ姿勢で接続を作り直します。
+        /// </summary>
+        private void OnDirectionChangeCompleted(CameraDirection direction)
+        {
+            RebuildConnections();
+        }
+
+        /// <summary>
+        /// 登録済みのブロックと確定したカメラ姿勢を使い、問い合わせ結果を更新します。
+        /// </summary>
+        private void RebuildConnections()
+        {
+            Quaternion? viewRotation = _projectionCamera != null ? _projectionCamera.rotation : null;
+            _connectionService.Build(_blocks, viewRotation);
+            LogDebugConnections();
+        }
+
+        /// <summary>
+        /// Play Modeで、計算済みの通常接続と錯視接続をSceneビューに表示します。
+        /// </summary>
+        private void OnDrawGizmos()
+        {
+            if (!Application.isPlaying || _connectionService == null)
+            {
+                return;
+            }
+
+            Color previousColor = Gizmos.color;
+
+            foreach (BlockAuthoring source in _blocks)
+            {
+                if (source == null || source.Pivot == null)
                 {
-                    _blocks.Add(block);
+                    continue;
+                }
+
+                foreach (BlockConnectionService.Connection connection in _connectionService.GetConnections(source))
+                {
+                    BlockAuthoring destination = connection.Destination;
+
+                    // 往復分のデータがあるので、IDが小さい側からの接続だけを描きます。
+                    if (destination == null || source.Id >= destination.Id ||
+                        destination.Pivot == null ||
+                        connection.FromMarker == null || connection.ToMarker == null)
+                    {
+                        continue;
+                    }
+
+                    if (connection.IsOptical)
+                    {
+                        DrawOpticalConnection(
+                            source.Pivot.position, destination.Pivot.position,
+                            connection.FromMarker.position, connection.ToMarker.position);
+                        continue;
+                    }
+
+                    // 通常接続の2点は同じ位置にあるため、中点を共通の接続点として使います。
+                    Gizmos.color = Color.green;
+                    Vector3 connectionPoint = (connection.FromMarker.position + connection.ToMarker.position) * 0.5f;
+                    Gizmos.DrawLine(source.Pivot.position, connectionPoint);
+                    Gizmos.DrawLine(connectionPoint, destination.Pivot.position);
+                    Gizmos.DrawSphere(connectionPoint, ConnectionPointRadius);
                 }
             }
 
-            Debug.Log($"Registered {_blocks.Count} blocks.");
+            Gizmos.color = previousColor;
         }
 
-
-        // ブロック同士の接続状況を表示する
-        private void OnDrawGizmos()
+        /// <summary>
+        /// 各ブロックの Pivot から接続点までを実線で描き、2点の奥行きの差を点線で示します。
+        /// </summary>
+        private static void DrawOpticalConnection(
+            Vector3 fromPivot, Vector3 toPivot, Vector3 fromMarker, Vector3 toMarker)
         {
-            
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawLine(fromPivot, fromMarker);
+            Gizmos.DrawLine(toPivot, toMarker);
+            Gizmos.DrawWireSphere(fromMarker, ConnectionPointRadius);
+            Gizmos.DrawWireSphere(toMarker, ConnectionPointRadius);
+
+            for (int segmentIndex = 0; segmentIndex < OpticalDepthSegmentCount; segmentIndex += 2)
+            {
+                float start = (float)segmentIndex / OpticalDepthSegmentCount;
+                float end = (float)(segmentIndex + 1) / OpticalDepthSegmentCount;
+                Gizmos.DrawLine(
+                    Vector3.Lerp(fromMarker, toMarker, start),
+                    Vector3.Lerp(fromMarker, toMarker, end));
+            }
+        }
+
+        /// <summary>
+        /// BlocksRoot の配下から、接続計算に必要な参照を持つブロックを登録します。
+        /// </summary>
+        private void RegisterBlocks()
+        {
+            var rootBlocks = new List<BlockAuthoring>();
+            GetComponentsInChildren(true, rootBlocks);
+
+            foreach (BlockAuthoring block in rootBlocks)
+            {
+                if (block == null || !block.isActiveAndEnabled || !HasRequiredReferences(block))
+                {
+                    continue;
+                }
+
+                block.SetId(_blocks.Count);
+                _blocks.Add(block);
+            }
+
+            Debug.Log($"接続計算の対象として {_blocks.Count} 個のブロックを登録しました。", this);
+        }
+
+        /// <summary>
+        /// 後続の計算が、立つ位置とすべての接続点を読み取れることを確認します。
+        /// </summary>
+        private static bool HasRequiredReferences(BlockAuthoring block)
+        {
+            if (block.Pivot == null)
+            {
+                Debug.LogWarning($"{block.name} の Pivot が未設定です。", block);
+                return false;
+            }
+
+            IReadOnlyList<Transform> markers = block.EdgeMarkers;
+            if (markers == null || markers.Count == 0)
+            {
+                Debug.LogWarning($"{block.name} に Edge Markers が設定されていません。", block);
+                return false;
+            }
+
+            for (int index = 0; index < markers.Count; index++)
+            {
+                if (markers[index] == null)
+                {
+                    Debug.LogWarning($"{block.name} の Edge Markers の要素 {index} が未設定です。", block);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 確認対象のブロックから渡れる相手と、渡る両端の接続点を表示します。
+        /// </summary>
+        private void LogDebugConnections()
+        {
+            if (_debugBlock == null)
+            {
+                return;
+            }
+
+            IReadOnlyList<BlockConnectionService.Connection> connections =
+                _connectionService.GetConnections(_debugBlock);
+
+            int viewIndex = _cameraDirectionService.ViewKey.Index;
+            Debug.Log($"視点 {viewIndex} で {_debugBlock.name} の接続数は {connections.Count} です。", _debugBlock);
+
+            foreach (BlockConnectionService.Connection connection in connections)
+            {
+                string kind = connection.IsOptical ? "錯視" : "通常";
+                Debug.Log(
+                    $"[{kind}] {_debugBlock.name} [{connection.FromMarker.name}] → " +
+                    $"{connection.Destination.name} [{connection.ToMarker.name}]",
+                    _debugBlock);
+            }
         }
     }
 }

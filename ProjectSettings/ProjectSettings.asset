@@ -878,7 +878,9 @@ PlayerSettings:
   webGLCloseOnQuit: 0
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Server: BOIDS_VFX_GRAPH
+    Standalone: BOIDS_VFX_GRAPH
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:

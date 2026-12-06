@@ -48,6 +48,13 @@
       "dependencies": {},
       "hash": "4a2d9c8e6a4f0fa50ecb24ec2d14ae588b1951da"
     },
+    "com.softhouse-onigiri.objectrenamer": {
+      "version": "https://github.com/omsb/ObjectRenamer.git",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "81d248f35e7288ba5cd049338575b9d029c2abac"
+    },
     "com.unity.addressables": {
       "version": "4.2.0",
       "depth": 0,
@@ -285,6 +292,15 @@
       "dependencies": {
         "com.unity.modules.ui": "1.0.0",
         "com.unity.modules.imgui": "1.0.0"
+      }
+    },
+    "com.unity.visualeffectgraph": {
+      "version": "17.7.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.shadergraph": "17.7.0",
+        "com.unity.render-pipelines.core": "17.7.0"
       }
     },
     "hurikake0226.sceneswitchertoolbar": {

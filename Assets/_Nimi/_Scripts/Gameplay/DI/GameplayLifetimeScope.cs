@@ -19,17 +19,22 @@ namespace AT.Gameplay.DI
 
         protected override void Configure(IContainerBuilder builder)
         {
-            // シーンが所有するコンポーネントを登録します。既存シーンの任意参照は空でも起動できます。
+            // カメラ関連登録
             if (_cameraController != null)
             {
                 builder.RegisterComponent(_cameraController).As<ICameraDirectionService>();
             }
 
-
             RegisterIfPresent(builder, _blocks);
 
+
+
+            // ブロック接続サービスを登録 (ブロック同士の接続計算)
+            builder.Register<BlockConnectionService>(Lifetime.Scoped);
         }
 
+
+        // Inspecterにコンポーネントを登録しているか確認する。null の場合は警告を出します。
         private static void RegisterIfPresent<T>(IContainerBuilder builder, T component) where T : MonoBehaviour
         {
             if (component != null)

@@ -15,6 +15,7 @@ namespace AT.Block.New
         [Title("Settings")]
         [SerializeField] private Transform _pivot;          // ブロックの基準位置 (プレイヤーが停止する場所)
         [SerializeField] private Transform[] _edgeMarkers;  // 接続させたい辺に置く Transform (Pivot の子に配置し、座標を半マス単位で揃える)
+        [SerializeField] private BoundsInt _occupiedCells = new BoundsInt(0, 0, 0, 1, 1, 1);  // ブロックが占有するマスの範囲 (Pivot を基準にした占有セル範囲。通常ブロックのセル中心は Pivot の半マス下です。)
 
 
 
@@ -32,13 +33,36 @@ namespace AT.Block.New
 
 
         /// <summary>
+        /// ピボットを基準にした占有セル範囲です。通常ブロックのセル中心は Pivot の半マス下です。
+        /// </summary>
+        public BoundsInt OccupiedCells => _occupiedCells;
+
+
+
+        [Title("Debug")]
+        /// <summary>
+        /// ブロックのID。
+        /// </summary>
+        [ShowInInspector, ReadOnly] public int Id { get; internal set; } 
+
+
+        /// <summary>
         /// ブロックがアクティブかどうかを示します。
         /// アクティブなブロックは、プレイヤーが接続点を通じて移動できる対象になります。
         /// </summary>
-        [Title("Debug")]
         [ShowInInspector, ReadOnly] public bool IsActived { get; private set; }
 
 
+
+
+        /// <summary>
+        /// IDを設定します。
+        /// </summary>
+        /// <param name="id"></param>
+        public void SetId(int id)
+        {
+            Id = id;
+        }
 
         /// <summary>
         /// ブロックのアクティブ状態を設定します。
@@ -51,27 +75,51 @@ namespace AT.Block.New
         }
 
 
-        // Gizmos を使って Pivot と EdgeMarkers の位置を可視化する
         private void OnDrawGizmosSelected()
         {
-            // Pibvt の位置を黄色の球で描画する
+            // Pivot の位置を黄色の線で描画する
             if (_pivot != null)
             {
                 Gizmos.color = Color.yellow;
                 Gizmos.DrawSphere(_pivot.position, 0.1f);
             }
 
-            // EdgeMarkers の位置を灰色の球で描画する
+            // EdgeMarkers の位置をシアン色の線で描画する
             if (_edgeMarkers != null)
             {
-                Gizmos.color = Color.gray;
+                Gizmos.color = Color.cyan;
                 foreach (Transform marker in _edgeMarkers)
                 {
                     if (marker != null)
                     {
-                        Gizmos.DrawSphere(marker.position, 0.05f);
+                        Gizmos.DrawWireCube(marker.position, Vector3.one * 0.05f);
                     }
                 }
+            }
+
+            // OccupiedCells の範囲を青色の線で描画する
+            if (_pivot != null)
+            {
+                Matrix4x4 previousMatrix = Gizmos.matrix;
+
+                // Pivot の位置と回転を基準にする
+                Gizmos.matrix = Matrix4x4.TRS(
+                    _pivot.position,
+                    _pivot.rotation,
+                    Vector3.one
+                );
+
+                Gizmos.color = Color.blue;
+
+                Vector3 size = _occupiedCells.size;
+
+                // ローカル座標の下方向に占有範囲を拡張する
+                Vector3 center = Vector3.down * (size.y * 0.5f);
+
+                Gizmos.DrawWireCube(center, size);
+
+                // 描画行列を元に戻す
+                Gizmos.matrix = previousMatrix;
             }
         }
     }

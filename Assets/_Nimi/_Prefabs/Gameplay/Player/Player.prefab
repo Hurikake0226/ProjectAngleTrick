@@ -46,7 +46,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 348982217995618703, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_CastShadows
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 888171743276068556, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_Layer
@@ -62,7 +62,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1342047767704573822, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_CastShadows
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1487060942167558824, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_Layer
@@ -102,7 +102,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2672827242667823584, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_CastShadows
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3081715769855397267, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_Layer
@@ -126,7 +126,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3591846611646881693, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_CastShadows
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3595066564533457681, guid: 5888227eedbda8546be6cbe4320bae6a, type: 3}
       propertyPath: m_Layer
