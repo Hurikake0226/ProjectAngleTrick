@@ -12448,7 +12448,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: AT.Block.New::AT.Block.BlockConnectionStage
   _projectionCamera: {fileID: 781845957}
-  _debugBlock: {fileID: 1661776741}
+  _debugBlock: {fileID: 681550229}
 --- !u!1 &370331988
 GameObject:
   m_ObjectHideFlags: 0
@@ -21511,6 +21511,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2612797581034591444, guid: 8dc54d83e5ff509439fca7ba12dfb4f0, type: 3}
   m_PrefabInstance: {fileID: 186229915}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &681550229 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5506370543659326540, guid: c698b5dea7808e349b1127eeb93b9e39, type: 3}
+  m_PrefabInstance: {fileID: 625999480}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2d595d18636f01f44ae49b54363fd818, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AT.Block.New::AT.Block.BlockAuthoring
 --- !u!4 &711380493 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8041438132892050129, guid: 1abf04e5332882542bd1ce5719555a0b, type: 3}
@@ -27273,6 +27284,52 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3878962502051097136, guid: 6dd3b235a6e4e8347bed54abffef4ab5, type: 3}
   m_PrefabInstance: {fileID: 442074407}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &835222606
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 835222608}
+  - component: {fileID: 835222607}
+  m_Layer: 0
+  m_Name: BlockRouteDebug
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &835222607
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 835222606}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 455aa931a084ed24895cbf52de0d2df8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: AT.Block.New::AT.Block.New.BlockRouteDebug
+  _startBlock: {fileID: 681550229}
+  _goalBlock: {fileID: 2079671583}
+--- !u!4 &835222608
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 835222606}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 1
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &837592673
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -51403,17 +51460,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6464042502976545236, guid: e12517a762426e54287d8762ce3f2dcf, type: 3}
   m_PrefabInstance: {fileID: 166947128}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1661776741 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7614165690201427240, guid: f0c779e3770f65c4cb214249a2bea968, type: 3}
-  m_PrefabInstance: {fileID: 553857699}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2d595d18636f01f44ae49b54363fd818, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: AT.Block.New::AT.Block.BlockAuthoring
 --- !u!1001 &1663591362
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -53078,7 +53124,8 @@ MonoBehaviour:
   parentReference:
     TypeName: 
   autoRun: 1
-  autoInjectGameObjects: []
+  autoInjectGameObjects:
+  - {fileID: 835222606}
   _cameraController: {fileID: 1615705937}
   _blocks: {fileID: 366499919}
 --- !u!4 &1703371952
@@ -64652,3 +64699,4 @@ SceneRoots:
   - {fileID: 138120932}
   - {fileID: 1789715580}
   - {fileID: 366499918}
+  - {fileID: 835222608}
