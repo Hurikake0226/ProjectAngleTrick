@@ -20,17 +20,20 @@ namespace AT.Block.New
         }
 
         /// <summary>
-        /// 登録済みの出発地点と目的地を指定し、渡る順番で接続を返します。
+        /// 登録済みの出発地点と目的地の間で、進入条件を満たすブロックを通る経路を返します。
+        /// includeOptical を false にすると、通常接続だけを探索します。
         /// 到達できない場合は false、既に目的地にいる場合は空の経路で true を返します。
         /// </summary>
         public bool TryFindRoute(
             BlockAuthoring startBlock,
             BlockAuthoring goalBlock,
-            out IReadOnlyList<BlockConnectionService.Connection> route)
+            Func<BlockAuthoring, bool> canEnter,
+            out IReadOnlyList<BlockConnectionService.Connection> route,
+            bool includeOptical = true)
         {
             route = Array.Empty<BlockConnectionService.Connection>();
 
-            if (startBlock == null || goalBlock == null)
+            if (startBlock == null || goalBlock == null || canEnter == null)
             {
                 return false;
             }
@@ -43,7 +46,10 @@ namespace AT.Block.New
             // 先に見つけたブロックから調べると、渡る回数が少ない順になります。
             var queue = new Queue<BlockAuthoring>();
 
-            // 到着したブロックごとに、直前のブロックと使った接続を覚えます。
+            // 出発地点は既に立っている場所です。進入条件を調べた候補もここに記録します。
+            var checkedBlocks = new HashSet<BlockAuthoring> { startBlock };
+
+            // 到着できたブロックごとに、直前のブロックと使った接続を覚えます。
             var previous = new Dictionary<BlockAuthoring,
                 (BlockAuthoring From, BlockConnectionService.Connection Connection)>();
             queue.Enqueue(startBlock);
@@ -54,8 +60,14 @@ namespace AT.Block.New
 
                 foreach (BlockConnectionService.Connection connection in _connectionService.GetConnections(current))
                 {
+                    // 今回使えない接続を除外してから、到着先を探索済みとして記録します。
+                    if (!includeOptical && connection.IsOptical)
+                    {
+                        continue;
+                    }
+
                     BlockAuthoring next = connection.Destination;
-                    if (next == null || next == startBlock || previous.ContainsKey(next))
+                    if (next == null || !checkedBlocks.Add(next) || !canEnter(next))
                     {
                         continue;
                     }

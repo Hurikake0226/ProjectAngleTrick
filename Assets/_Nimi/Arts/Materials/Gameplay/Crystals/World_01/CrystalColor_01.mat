@@ -52,7 +52,7 @@ Material:
     - _WritesColor: 1
     m_Colors:
     - _Color1: {r: 1, g: 0.65230775, b: 0, a: 1}
-    - _Color2: {r: 8.856244, g: 9.189588, b: 0.21622558, a: 1}
+    - _Color2: {r: 11.549594, g: 11.984314, b: 0.28198382, a: 1}
     - _Emission: {r: 5.992157, g: 3.007828, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

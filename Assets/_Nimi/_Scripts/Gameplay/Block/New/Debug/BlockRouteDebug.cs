@@ -188,13 +188,26 @@ namespace AT.Block.New
         private void LogRouteTo(BlockAuthoring goalBlock, IReadOnlyList<BlockAuthoring> blocks)
         {
             if (_startBlock == null || goalBlock == null ||
+                !_startBlock.isActiveAndEnabled || !goalBlock.isActiveAndEnabled ||
                 !blocks.Contains(_startBlock) || !blocks.Contains(goalBlock))
             {
                 Debug.LogWarning("出発地点と目的地に、ステージに登録済みのブロックを指定してください。", this);
                 return;
             }
 
-            if (!_routeFinder.TryFindRoute(_startBlock, goalBlock, out var route))
+            UnityCamera camera = _cameraDirectionService != null ? _cameraDirectionService.MainCamera : null;
+            if (camera == null || _cameraDirectionService.IsRotating)
+            {
+                Debug.LogWarning("Main Camera を設定し、カメラの回転が完了してから経路を確認してください。", this);
+                return;
+            }
+
+            // 経路の各区間で進入する先だけを、現在の確定視点で調べます。
+            bool CanEnter(BlockAuthoring block) =>
+                block.isActiveAndEnabled && block.Pivot != null &&
+                BlockVisibility.FindBlocker(camera, block, blocks) == null;
+
+            if (!_routeFinder.TryFindRoute(_startBlock, goalBlock, CanEnter, out var route))
             {
                 Debug.Log($"{_startBlock.name} から {goalBlock.name} へ到達できません。", this);
                 return;

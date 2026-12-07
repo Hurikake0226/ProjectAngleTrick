@@ -80,7 +80,7 @@ Material:
     - _WaveSpeedB: 0.62
     - _WaveStrength: 1
     m_Colors:
-    - _AbyssColor: {r: 0, g: 0.51678514, b: 0.5377358, a: 1}
+    - _AbyssColor: {r: 0, g: 0.55446917, b: 0.5754717, a: 1}
     - _CausticsColor: {r: 0.46, g: 0.88, b: 0.98, a: 1}
     - _DeepColor: {r: 0, g: 0.69444466, b: 1, a: 1}
     - _FoamColor: {r: 1, g: 1, b: 1, a: 1}

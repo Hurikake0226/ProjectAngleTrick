@@ -2,9 +2,20 @@
     "name": "AT.Player",
     "rootNamespace": "AT.Player",
     "references": [
+        "Unity.InputSystem",
+        "VContainer",
         "AT.Block",
         "AT.Camera.Core",
         "AT.Gameplay.Input",
-        "Unity.InputSystem"
-    ]
+        "AT.Block.New"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }

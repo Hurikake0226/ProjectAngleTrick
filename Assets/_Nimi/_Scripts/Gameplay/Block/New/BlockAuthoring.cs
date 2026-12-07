@@ -1,13 +1,13 @@
 using UnityEngine;
+
 using System.Collections.Generic;
 
 using Alchemy.Inspector;
 
-
 namespace AT.Block.New
 {
     /// <summary>
-    /// ブロックの基準位置、接続点を指定します。
+    /// ブロックの基準位置、接続点、占有範囲を指定します。
     /// </summary>
     [DisallowMultipleComponent]
     public class BlockAuthoring : MonoBehaviour
@@ -15,45 +15,51 @@ namespace AT.Block.New
         [Title("Settings")]
         [SerializeField] private Transform _pivot;          // ブロックの基準位置 (プレイヤーが停止する場所)
         [SerializeField] private Transform[] _edgeMarkers;  // 接続させたい辺に置く Transform (Pivot の子に配置し、座標を半マス単位で揃える)
-        [SerializeField] private BoundsInt _occupiedCells = new BoundsInt(0, 0, 0, 1, 1, 1);  // ブロックが占有するマスの範囲 (Pivot を基準にした占有セル範囲。通常ブロックのセル中心は Pivot の半マス下です。)
 
+        // 既存のシーンとPrefabに保存された整数サイズを読み取ります。
+        [SerializeField, HideInInspector]
+        private BoundsInt _occupiedCells = new BoundsInt(0, 0, 0, 1, 1, 1);
 
-
+        // X・Y・Z は幅・高さ・奥行きです。すべて 0 の場合は保存済みの整数サイズを使います。
+        [SerializeField, Tooltip("占有範囲の幅・高さ・奥行きです。すべて 0 の場合は従来のサイズを使います。")]
+        private Vector3 _occupiedSize = Vector3.zero;
 
         /// <summary>
         /// ブロックの基準位置 (プレイヤーが停止する場所)
         /// </summary>
         public Transform Pivot => _pivot;
 
-
         /// <summary>
         /// 接続させたい辺に置く Transform です。Pivot の子に配置し、座標を半マス単位で揃えます。
         /// </summary>
         public IReadOnlyList<Transform> EdgeMarkers => _edgeMarkers;
 
-
         /// <summary>
-        /// ピボットを基準にした占有セル範囲です。通常ブロックのセル中心は Pivot の半マス下です。
+        /// 上面が Pivot の高さに揃う、ローカル座標での占有範囲です。
         /// </summary>
-        public BoundsInt OccupiedCells => _occupiedCells;
+        public Bounds OccupiedCells
+        {
+            get
+            {
+                Vector3 size = _occupiedSize.Equals(Vector3.zero)
+                    ? (Vector3)_occupiedCells.size
+                    : _occupiedSize;
 
-
+                return new Bounds(Vector3.down * (size.y * 0.5f), size);
+            }
+        }
 
         [Title("Debug")]
         /// <summary>
         /// ブロックのID。
         /// </summary>
-        [ShowInInspector, ReadOnly] public int Id { get; internal set; } 
-
+        [ShowInInspector, ReadOnly] public int Id { get; internal set; }
 
         /// <summary>
         /// ブロックがアクティブかどうかを示します。
         /// アクティブなブロックは、プレイヤーが接続点を通じて移動できる対象になります。
         /// </summary>
         [ShowInInspector, ReadOnly] public bool IsActived { get; private set; }
-
-
-
 
         /// <summary>
         /// IDを設定します。
@@ -74,17 +80,16 @@ namespace AT.Block.New
             IsActived = isActive;
         }
 
-
         private void OnDrawGizmosSelected()
         {
-            // Pivot の位置を黄色の線で描画する
+            // Pivot の位置を描画する
             if (_pivot != null)
             {
-                Gizmos.color = Color.yellow;
+                Gizmos.color = IsActived ? Color.gold : Color.red;
                 Gizmos.DrawSphere(_pivot.position, 0.1f);
             }
 
-            // EdgeMarkers の位置をシアン色の線で描画する
+            // EdgeMarkers の位置をシアン色で描画する
             if (_edgeMarkers != null)
             {
                 Gizmos.color = Color.cyan;
@@ -111,12 +116,8 @@ namespace AT.Block.New
 
                 Gizmos.color = Color.blue;
 
-                Vector3 size = _occupiedCells.size;
-
-                // ローカル座標の下方向に占有範囲を拡張する
-                Vector3 center = Vector3.down * (size.y * 0.5f);
-
-                Gizmos.DrawWireCube(center, size);
+                Bounds occupied = OccupiedCells;
+                Gizmos.DrawWireCube(occupied.center, occupied.size);
 
                 // 描画行列を元に戻す
                 Gizmos.matrix = previousMatrix;
