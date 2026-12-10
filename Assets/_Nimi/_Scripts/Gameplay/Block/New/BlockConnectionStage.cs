@@ -179,7 +179,9 @@ namespace AT.Block.New
         private void RebuildConnections()
         {
             Quaternion? viewRotation = _projectionCamera != null ? _projectionCamera.rotation : null;
-            _connectionService.Build(_blocks, viewRotation);
+            // カーブは停止できる床とは別に集め、今の配置から通り抜けられる経路を計算します。
+            BlockCurvePathPreview[] curves = GetComponentsInChildren<BlockCurvePathPreview>();
+            _connectionService.Build(_blocks, viewRotation, curves);
             LogDebugConnections();
         }
 
@@ -210,6 +212,22 @@ namespace AT.Block.New
                     if (destination == null || source.Id >= destination.Id ||
                         destination.Pivot == null || connection.FromMarker == null || connection.ToMarker == null)
                     {
+                        continue;
+                    }
+
+                    if (connection.Curves != null)
+                    {
+                        // 円弧は各カーブで描いているので、ここでは床から出入りする部分を描きます。
+                        Gizmos.color = Color.cyan;
+                        Gizmos.DrawLine(source.Pivot.position, connection.FromMarker.position);
+                        Gizmos.DrawLine(connection.ToMarker.position, destination.Pivot.position);
+                        if (connection.IsOptical)
+                        {
+                            Gizmos.color = Color.magenta;
+                            DrawDottedDepth(connection.FromMarker.position, connection.Curves[0].Start);
+                            DrawDottedDepth(connection.Curves[connection.Curves.Count - 1].End, connection.ToMarker.position);
+                        }
+
                         continue;
                     }
 
@@ -244,7 +262,12 @@ namespace AT.Block.New
             Gizmos.DrawLine(toPivot, toMarker);
             Gizmos.DrawSphere(fromMarker, ConnectionPointRadius);
             Gizmos.DrawSphere(toMarker, ConnectionPointRadius);
+            DrawDottedDepth(fromMarker, toMarker);
+        }
 
+        /// <summary>画面では重なる2点の、奥行き方向の間隔を点線で示します。</summary>
+        private static void DrawDottedDepth(Vector3 fromMarker, Vector3 toMarker)
+        {
             for (int segmentIndex = 0; segmentIndex < OpticalDepthSegmentCount; segmentIndex += 2)
             {
                 float start = (float)segmentIndex / OpticalDepthSegmentCount;
@@ -266,7 +289,14 @@ namespace AT.Block.New
 
             foreach (BlockAuthoring block in rootBlocks)
             {
-                if (block == null || !block.isActiveAndEnabled || !HasRequiredReferences(block))
+                if (block == null || !block.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
+                // カーブ本体に停止用の Pivot がない場合は、通過用データとしてだけ扱います。
+                if ((block.Pivot == null && block.TryGetComponent<BlockCurvePathPreview>(out _)) ||
+                    !HasRequiredReferences(block))
                 {
                     continue;
                 }
@@ -327,6 +357,10 @@ namespace AT.Block.New
             foreach (BlockConnectionService.Connection connection in connections)
             {
                 string kind = connection.IsOptical ? "錯視" : "通常";
+                if (connection.Curves != null)
+                {
+                    kind = $"カーブ通過・{kind}";
+                }
 
                 Debug.Log(
                     $"[{kind}] {_debugBlock.name} [{connection.FromMarker.name}] → " +

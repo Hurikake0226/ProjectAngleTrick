@@ -9,7 +9,6 @@ namespace AT.Block.New
     /// <summary>
     /// ブロックの基準位置、接続点、占有範囲を指定します。
     /// </summary>
-    [DisallowMultipleComponent]
     public class BlockAuthoring : MonoBehaviour
     {
         [Title("Settings")]

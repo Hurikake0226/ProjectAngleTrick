@@ -13,8 +13,8 @@ namespace AT.Block.New
         // 平行な軸や、軸方向の速度がほぼゼロのときを判定するための精度です。
         private const float DirectionTolerance = 0.00001f;
 
-        /// <summary>BlockAuthoring の Occupied Cells をワールド空間の向き付きの箱として表します。</summary>
-        private readonly struct OccupiedBox
+        /// <summary>ブロックやPlayerの占有範囲を、ワールド空間の向き付きの箱として表します。</summary>
+        internal readonly struct OccupiedBox
         {
             // 箱のローカル軸ごとの半分の長さです。
             private readonly Vector3 _extents;
@@ -31,15 +31,37 @@ namespace AT.Block.New
             /// <summary>箱のローカル Z 軸に対応するワールド方向です。</summary>
             public Vector3 Forward { get; }
 
-            /// <summary>既存の遮蔽判定と同じ位置・回転・サイズで箱を作ります。</summary>
-            public OccupiedBox(Transform pivot, Bounds bounds)
+            /// <summary>指定した位置と回転に、ローカル座標の箱を配置します。</summary>
+            public OccupiedBox(Vector3 position, Quaternion rotation, Bounds bounds)
             {
-                Quaternion rotation = pivot.rotation;
-                Center = pivot.position + rotation * bounds.center;
+                Center = position + rotation * bounds.center;
                 Right = rotation * Vector3.right;
                 Up = rotation * Vector3.up;
                 Forward = rotation * Vector3.forward;
                 _extents = bounds.extents;
+            }
+
+            /// <summary>箱の中心から最も遠い頂点までの距離です。回転中に頂点が動く距離の上限に使います。</summary>
+            public float BoundingRadius => _extents.magnitude;
+
+            /// <summary>判定用に、箱を仮の位置と向きへ移した状態を作ります。</summary>
+            private OccupiedBox(
+                Vector3 center, Vector3 right, Vector3 up, Vector3 forward, Vector3 extents)
+            {
+                Center = center;
+                Right = right;
+                Up = up;
+                Forward = forward;
+                _extents = extents;
+            }
+
+            /// <summary>判定用の箱を回し、必要に応じて中心だけを移動させます。</summary>
+            public OccupiedBox RotateAround(Vector3 center, Quaternion turn, bool rotateOrientation)
+            {
+                Vector3 newCenter = center + turn * (Center - center);
+                return rotateOrientation
+                    ? new OccupiedBox(newCenter, turn * Right, turn * Up, turn * Forward, _extents)
+                    : new OccupiedBox(newCenter, Right, Up, Forward, _extents);
             }
 
             /// <summary>1本の軸に箱を投影したとき、中心から端までの長さを返します。</summary>
@@ -98,6 +120,24 @@ namespace AT.Block.New
             return (minimum, maximum);
         }
 
+        /// <summary>追加の歩行面を2つ目の物体にせず、その面の通常接続だけで可動範囲を絞ります。</summary>
+        internal static (float Minimum, float Maximum) LimitAtSurfaceConnections(
+            BlockAuthoring surface, IReadOnlyList<BlockAuthoring> obstacles, Vector3 direction,
+            float minimum, float maximum)
+        {
+            foreach (BlockAuthoring obstacle in obstacles)
+            {
+                if (obstacle == null || !obstacle.isActiveAndEnabled || obstacle.Pivot == null)
+                {
+                    continue;
+                }
+
+                LimitAtNormalConnections(surface, obstacle, direction, ref minimum, ref maximum);
+            }
+
+            return (minimum, maximum);
+        }
+
         /// <summary>ワールド座標で接続点が一致する位置のうち、各方向で最初に届く位置を停止候補にします。</summary>
         private static void LimitAtNormalConnections(
             BlockAuthoring moving, BlockAuthoring obstacle, Vector3 direction,
@@ -140,7 +180,7 @@ namespace AT.Block.New
 
 
         /// <summary>判定に使える Pivot と体積を持つブロックから箱を取得します。</summary>
-        private static bool TryGetBox(BlockAuthoring block, out OccupiedBox box)
+        internal static bool TryGetBox(BlockAuthoring block, out OccupiedBox box)
         {
             box = default;
             if (block == null || !block.isActiveAndEnabled || block.Pivot == null)
@@ -156,8 +196,30 @@ namespace AT.Block.New
                 return false;
             }
 
-            box = new OccupiedBox(block.Pivot, bounds);
+            box = new OccupiedBox(block.Pivot.position, block.Pivot.rotation, bounds);
             return true;
+        }
+
+        /// <summary>Playerのローカル箱を現在の位置に配置し、Prefabのスケールを反映します。</summary>
+        internal static OccupiedBox CreatePlayerBox(Transform player, Bounds localBounds, Quaternion rotation)
+        {
+            Vector3 scale = player.lossyScale;
+            Vector3 absoluteScale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+            Bounds bounds = new Bounds(
+                Vector3.Scale(localBounds.center, scale), Vector3.Scale(localBounds.size, absoluteScale));
+
+            return new OccupiedBox(player.position, rotation, bounds);
+        }
+
+        /// <summary>移動する箱が相手に入り込む手前で、既存の直線移動の範囲を絞ります。</summary>
+        internal static void LimitAtCollision(
+            OccupiedBox moving, OccupiedBox obstacle, Vector3 direction, ref float minimum, ref float maximum)
+        {
+            var axes = new[] { moving.Right, moving.Up, moving.Forward, obstacle.Right, obstacle.Up, obstacle.Forward };
+            if (TryGetPhysicalOverlap(moving, obstacle, direction, axes, out float enter, out float exit))
+            {
+                LimitPhysicalRange(enter, exit, ref minimum, ref maximum);
+            }
         }
 
         /// <summary>足場の占有範囲が3Dで重なる区間を求めます。</summary>

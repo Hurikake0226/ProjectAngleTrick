@@ -37,6 +37,11 @@ namespace AT.Player.New
         // 小さな手ぶれをクリックとして扱うための、画面上のしきい値です。
         [SerializeField, Min(1f)] private float _dragThresholdPixels = 8f;
 
+        // 足元を原点とした体の範囲です。移動・回転ギミックのめり込み防止に使います。
+        [SerializeField]
+        private Bounds _playerBodyBounds =
+            new Bounds(new Vector3(0f, 0.64f, 0f), new Vector3(0.56f, 1.28f, 0.58f));
+
         // クリックできる床と、遮蔽を調べる対象の一覧を持つステージです。
         private BlockConnectionStage _stage;
 
@@ -127,7 +132,7 @@ namespace AT.Player.New
             moveAction.Enable();
         }
 
-        /// <summary>開始ブロックの停止位置にプレイヤーを置きます。</summary>
+        /// <summary>プレイヤーを開始ブロックに置き、上方向を床に合わせます。</summary>
         private void Start()
         {
             if (_stage == null)
@@ -143,6 +148,7 @@ namespace AT.Player.New
 
             CurrentBlock = _startBlock;
             transform.position = CurrentBlock.Pivot.position;
+            AlignWithFloor(CurrentBlock.Pivot);
         }
 
         /// <summary>クリックの購読を解除し、移動中なら最後の停止位置に戻します。</summary>
@@ -162,6 +168,7 @@ namespace AT.Player.New
                 if (CurrentBlock != null && CurrentBlock.Pivot != null)
                 {
                     transform.position = CurrentBlock.Pivot.position;
+                    AlignWithFloor(CurrentBlock.Pivot);
                 }
             }
 
@@ -329,13 +336,14 @@ namespace AT.Player.New
         /// <summary>回転をロックし、現在立っているブロックを足場の同乗判定に渡します。</summary>
         private bool TryBeginBlockDrag(BlockDragTarget target, UnityCamera camera)
         {
-            _rotationLock = _cameraDirectionService.TryLockRotation();
+            _rotationLock = _cameraDirectionService.TryLockRotation(holdTrackingPosition: target.UsesRotation);
             if (_rotationLock == null)
             {
                 return false;
             }
 
-            if (!target.TryBeginDrag(camera, _pressedPosition, _stage.Blocks, CurrentBlock, transform))
+            if (!target.TryBeginDrag(
+                    camera, _pressedPosition, _stage.Blocks, CurrentBlock, transform, _playerBodyBounds))
             {
                 ReleaseCameraLock();
                 return false;
@@ -531,18 +539,24 @@ namespace AT.Player.New
         private bool TryStartRoute(IReadOnlyList<BlockConnectionService.Connection> route)
         {
             if (route.Count == 0 || route.Any(step => step.FromMarker == null ||
-                    (step.IsOptical && step.ToMarker == null)))
+                    ((step.IsOptical || step.Curves != null) && step.ToMarker == null)))
             {
                 return false;
             }
 
+            return TryStartMovement(MoveAlongRoute(route));
+        }
+
+        /// <summary>歩行を始める前に回転と追加操作を止め、終了まで同じロックを使います。</summary>
+        private bool TryStartMovement(IEnumerator movement)
+        {
             _rotationLock = _cameraDirectionService.TryLockRotation();
             if (_rotationLock == null)
             {
                 return false;
             }
 
-            _moveRoutine = StartCoroutine(MoveAlongRoute(route));
+            _moveRoutine = StartCoroutine(movement);
             return true;
         }
 
@@ -550,14 +564,27 @@ namespace AT.Player.New
         private IEnumerator MoveAlongRoute(IReadOnlyList<BlockConnectionService.Connection> route)
         {
             float speed = Mathf.Max(0.01f, _moveSpeed);
+            bool followedCurve = false;
 
             foreach (BlockConnectionService.Connection step in route)
             {
                 BlockAuthoring destination = step.Destination;
                 if (!HasUsablePivot(CurrentBlock) || !HasUsablePivot(destination) || step.FromMarker == null ||
-                    (step.IsOptical && step.ToMarker == null))
+                    ((step.IsOptical || step.Curves != null) && step.ToMarker == null))
                 {
                     break;
+                }
+
+                if (step.Curves != null)
+                {
+                    followedCurve = true;
+                    yield return MoveThroughCurvePassage(step);
+                    if (CurrentBlock != destination)
+                    {
+                        break;
+                    }
+
+                    continue;
                 }
 
                 Vector3 startPosition = transform.position;
@@ -613,14 +640,130 @@ namespace AT.Player.New
                     break;
                 }
 
-                transform.position = destinationPosition;
-                CurrentBlock = destination;
-                Debug.Log($"{CurrentBlock.name} に到着しました。", this);
-                BlockArrived?.Invoke(destination);
+                ArriveAt(destination, destinationPosition);
             }
 
+            if (followedCurve)
+            {
+                // 最後の描画姿勢が Main Camera に反映されてから、新しい視点をステージへ知らせます。
+                yield return null;
+                _rotationLock?.CommitCurveView(transform.up);
+            }
+
+            FinishMovement();
+        }
+
+        /// <summary>接続一覧が確定した円弧を、停止できる床に着くまで続けて通ります。</summary>
+        private IEnumerator MoveThroughCurvePassage(BlockConnectionService.Connection step)
+        {
+            BlockAuthoring destination = step.Destination;
+            IReadOnlyList<BlockCurvePathPreview.Arc> curves = step.Curves;
+            Vector3 startPosition = transform.position;
+            Quaternion startRotation = transform.rotation;
+            Vector3 endPosition = destination.Pivot.position;
+            Vector3 entryOnFloor = step.FromMarker.position;
+            Vector3 exitOnFloor = step.ToMarker.position;
+            Vector3 entryUp = curves[0].StartUp;
+            BlockCurvePathPreview.Arc last = curves[curves.Count - 1];
+
+            // 錯視では床と円弧の渡り口が奥行き方向に離れるので、それぞれの面の上だけを進みます。
+            float approachLength = Vector3.Distance(startPosition, entryOnFloor);
+            float exitDistance = approachLength;
+            foreach (BlockCurvePathPreview.Arc curve in curves)
+            {
+                exitDistance += curve.Length;
+            }
+
+            float departureLength = Vector3.Distance(exitOnFloor, endPosition);
+            float totalLength = exitDistance + departureLength;
+            float speed = Mathf.Max(0.01f, _moveSpeed);
+            float traveled = 0f;
+            int curveIndex = 0;
+            float curveStartDistance = approachLength;
+
+            while (traveled < totalLength)
+            {
+                yield return null;
+                if (!HasUsablePivot(destination))
+                {
+                    transform.SetPositionAndRotation(startPosition, startRotation);
+                    _rotationLock?.PreviewCurveView(entryUp, transform.up);
+                    yield break;
+                }
+
+                // 床・円弧を通して同じ移動距離を使い、境目を越えた分も同じフレームで進みます。
+                traveled = Mathf.Min(totalLength, traveled + speed * Time.deltaTime);
+                if (traveled < approachLength)
+                {
+                    transform.position = Vector3.Lerp(startPosition, entryOnFloor, traveled / approachLength);
+                    continue;
+                }
+
+                while (curveIndex < curves.Count &&
+                    traveled >= curveStartDistance + curves[curveIndex].Length)
+                {
+                    curveStartDistance += curves[curveIndex].Length;
+                    curveIndex++;
+                }
+
+                if (curveIndex < curves.Count)
+                {
+                    BlockCurvePathPreview.Arc curve = curves[curveIndex];
+                    FollowCurve(curve, (traveled - curveStartDistance) / curve.Length, entryUp);
+                }
+                else if (departureLength > 0f)
+                {
+                    AlignWithSurfaceUp(last.EndUp);
+                    transform.position = Vector3.Lerp(exitOnFloor, endPosition,
+                        (traveled - exitDistance) / departureLength);
+                    _rotationLock?.PreviewCurveView(entryUp, last.EndUp);
+                }
+            }
+
+            // 出口と床の Pivot が同じ位置でも、最後のカメラ姿勢を反映しておきます。
+            _rotationLock?.PreviewCurveView(entryUp, last.EndUp);
+
+            // 到着通知は、最後のカーブを抜けて停止できる床に着いたときだけ行います。
+            ArriveAt(destination, endPosition);
+        }
+
+        /// <summary>同じ円弧の位置と上方向を、プレイヤーの姿勢とカメラへ渡します。</summary>
+        private void FollowCurve(BlockCurvePathPreview.Arc arc, float progress, Vector3 entryUp)
+        {
+            arc.Evaluate(progress, out Vector3 position, out Vector3 up);
+            transform.position = position;
+            AlignWithSurfaceUp(up);
+            _rotationLock?.PreviewCurveView(entryUp, up);
+        }
+
+        /// <summary>停止できる床へ到着したときだけ、現在地と到着通知を更新します。</summary>
+        private void ArriveAt(BlockAuthoring destination, Vector3 position)
+        {
+            transform.position = position;
+            CurrentBlock = destination;
+            AlignWithFloor(destination.Pivot);
+            Debug.Log($"{CurrentBlock.name} に到着しました。", this);
+            BlockArrived?.Invoke(destination);
+        }
+
+        /// <summary>移動を終え、コルーチンの参照と回転ロックを解放します。</summary>
+        private void FinishMovement()
+        {
             _moveRoutine = null;
             ReleaseCameraLock();
+        }
+
+        /// <summary>Playerの上方向を、到着した床の上方向に揃えます。</summary>
+        private void AlignWithFloor(Transform floorPivot)
+        {
+            AlignWithSurfaceUp(floorPivot.up);
+        }
+
+        /// <summary>正面を保てる範囲で、Playerの上方向を足元の面に合わせます。</summary>
+        private void AlignWithSurfaceUp(Vector3 surfaceUp)
+        {
+            Quaternion tilt = Quaternion.FromToRotation(transform.up, surfaceUp);
+            transform.rotation = tilt * transform.rotation;
         }
 
         /// <summary>有効で遮蔽されていないブロックへの進入を許可します。</summary>

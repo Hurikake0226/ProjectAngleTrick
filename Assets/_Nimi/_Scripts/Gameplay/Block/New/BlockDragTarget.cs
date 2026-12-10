@@ -40,6 +40,9 @@ namespace AT.Block.New
         // 子の Block モデルに付けた Collider を、ドラッグ開始の当たり判定に使います。
         [SerializeField] private Collider _dragCollider;
 
+        // 設定されている場合、この足場をつかむと指定した回転グループを操作します。
+        [SerializeField] private BlockRotationGroup _rotationGroup;
+
         // 同時に動かす足場には、同じグループ用 GameObject を指定します。
         [SerializeField] private GameObject _dragGroup;
 
@@ -76,8 +79,15 @@ namespace AT.Block.New
         // つかんだ足場が、今回一緒に動かす足場の一覧を保持します。
         private List<BlockDragTarget> _dragMembers;
 
-        /// <summary>この足場が進行中のドラッグに参加している間は true です。</summary>
-        public bool IsDragging => _dragOwner != null;
+        // 進行中の回転操作に、確定や中断を渡すために参照を保持します。
+        private BlockRotationGroup _activeRotationGroup;
+
+        /// <summary>つかんだときに回転グループを操作する設定かを返します。</summary>
+        public bool UsesRotation => _rotationGroup != null;
+
+        /// <summary>この足場が直線移動、または回転のドラッグを処理しているかを返します。</summary>
+        public bool IsDragging => _dragOwner != null ||
+            (_activeRotationGroup != null && _activeRotationGroup.IsDragging);
 
         /// <summary>Inspector の軸をワールドの単位ベクトルに変換します。</summary>
         private Vector3 AxisDirection => _axis switch
@@ -113,14 +123,29 @@ namespace AT.Block.New
                 _dragCollider.Raycast(ray, out hit, maxDistance);
         }
 
-        /// <summary>共通の可動範囲を求め、つかんだ足場から全員のドラッグを開始します。</summary>
+        /// <summary>つかんだ足場の設定に応じて、回転または直線移動のドラッグを開始します。</summary>
         public bool TryBeginDrag(
             UnityCamera camera, Vector2 pressPosition, IReadOnlyList<BlockAuthoring> blocks,
-            BlockAuthoring riderBlock, Transform rider)
+            BlockAuthoring riderBlock, Transform player, Bounds playerBodyBounds)
         {
             if (!isActiveAndEnabled || IsDragging || !HasActiveDragCollider ||
-                _block == null || !_block.IsActived || camera == null || !camera.orthographic ||
-                (_dragGroup == null && _negativeCells == 0 && _positiveCells == 0))
+                _block == null || !_block.IsActived || camera == null || !camera.orthographic)
+            {
+                return false;
+            }
+
+            if (UsesRotation)
+            {
+                if (!_rotationGroup.TryBeginDrag(camera, pressPosition, _block, riderBlock, player, playerBodyBounds))
+                {
+                    return false;
+                }
+
+                _activeRotationGroup = _rotationGroup;
+                return true;
+            }
+
+            if (_dragGroup == null && _negativeCells == 0 && _positiveCells == 0)
             {
                 return false;
             }
@@ -135,26 +160,32 @@ namespace AT.Block.New
                 return false;
             }
 
-            var movingBlocks = new HashSet<BlockAuthoring>();
+            // 1つの本体に上面・側面など複数のBlockAuthoringが付いていても、物体としては同じ足場です。
+            var movingBodies = new HashSet<GameObject>();
             foreach (BlockDragTarget member in members)
             {
-                movingBlocks.Add(member._block);
+                movingBodies.Add(member.gameObject);
             }
 
-            // メンバー同士は同じ距離を動くため、通常接続と衝突は今回動かない相手に対して調べます。
+            // 同時に動く本体の面はすべて除外し、自分自身や同じグループに衝突しないようにします。
             var obstacles = new List<BlockAuthoring>(blocks.Count);
             foreach (BlockAuthoring block in blocks)
             {
-                if (!movingBlocks.Contains(block))
+                if (block != null && !movingBodies.Contains(block.gameObject))
                 {
                     obstacles.Add(block);
                 }
             }
 
-            (_minimumDragOffset, _maximumDragOffset) = CalculateGroupLimits(members, obstacles);
+            (_minimumDragOffset, _maximumDragOffset) = CalculateGroupLimits(members, blocks, obstacles);
             _pressPosition = pressPosition;
             _previewOffset = 0f;
-            _rider = movingBlocks.Contains(riderBlock) ? rider : null;
+            _rider = riderBlock != null && movingBodies.Contains(riderBlock.gameObject) ? player : null;
+            if (player != null)
+            {
+                LimitAtPlayer(members, obstacles, player, playerBodyBounds);
+            }
+
             if (_rider != null)
             {
                 _riderStartPosition = _rider.position;
@@ -181,9 +212,10 @@ namespace AT.Block.New
 
             foreach (BlockAuthoring block in blocks)
             {
-                if (block == null || block == _block || !block.isActiveAndEnabled ||
+                if (block == null || !block.isActiveAndEnabled ||
                     !block.TryGetComponent(out BlockDragTarget member) || !member.isActiveAndEnabled ||
-                    member._dragGroup != _dragGroup || member._railDirection != _railDirection)
+                    member.UsesRotation || member._dragGroup != _dragGroup ||
+                    member._railDirection != _railDirection || members.Contains(member))
                 {
                     continue;
                 }
@@ -202,7 +234,7 @@ namespace AT.Block.New
 
         /// <summary>各足場のレールと停止点を調べ、全員が動ける範囲の共通部分を返します。</summary>
         private (float Minimum, float Maximum) CalculateGroupLimits(
-            List<BlockDragTarget> members, List<BlockAuthoring> obstacles)
+            List<BlockDragTarget> members, IReadOnlyList<BlockAuthoring> blocks, List<BlockAuthoring> obstacles)
         {
             float minimum = float.NegativeInfinity;
             float maximum = float.PositiveInfinity;
@@ -214,14 +246,62 @@ namespace AT.Block.New
                 maximum = Mathf.Min(maximum, member._positiveCells - member._committedCell);
                 (minimum, maximum) = BlockDragLimits.Calculate(
                     member._block, obstacles, _railDirection, minimum, maximum);
+
+                // 本体の箱で衝突を調べたあと、追加した面についても接続点の一致を停止候補にします。
+                foreach (BlockAuthoring surface in blocks)
+                {
+                    if (surface != null && surface != member._block && surface.isActiveAndEnabled &&
+                        surface.gameObject == member.gameObject)
+                    {
+                        (minimum, maximum) = BlockDragLimits.LimitAtSurfaceConnections(
+                            surface, obstacles, _railDirection, minimum, maximum);
+                    }
+                }
             }
 
             return (minimum, maximum);
         }
 
+        /// <summary>同乗中と立ち止まっている場合を分け、Playerの体が埋まる前に全員を止めます。</summary>
+        private void LimitAtPlayer(
+            List<BlockDragTarget> members, List<BlockAuthoring> obstacles, Transform player, Bounds localBounds)
+        {
+            BlockDragLimits.OccupiedBox playerBox = BlockDragLimits.CreatePlayerBox(player, localBounds, player.rotation);
+            if (_rider != null)
+            {
+                // 同乗中はPlayer自身が動く箱で、同時に動かないブロックが衝突相手です。
+                foreach (BlockAuthoring obstacle in obstacles)
+                {
+                    if (BlockDragLimits.TryGetBox(obstacle, out var box))
+                    {
+                        BlockDragLimits.LimitAtCollision(
+                            playerBox, box, _railDirection, ref _minimumDragOffset, ref _maximumDragOffset);
+                    }
+                }
+
+                return;
+            }
+
+            // Playerが別の床に立っている場合は、各足場がPlayerに向かって動くと考えます。
+            foreach (BlockDragTarget member in members)
+            {
+                if (BlockDragLimits.TryGetBox(member._block, out var box))
+                {
+                    BlockDragLimits.LimitAtCollision(
+                        box, playerBox, _railDirection, ref _minimumDragOffset, ref _maximumDragOffset);
+                }
+            }
+        }
+
         /// <summary>マウスの移動を、グループに共通する範囲内の移動量へ変換します。</summary>
         public void DragTo(Vector2 position)
         {
+            if (_activeRotationGroup != null)
+            {
+                _activeRotationGroup.DragTo(position);
+                return;
+            }
+
             if (_dragOwner != this)
             {
                 return;
@@ -233,9 +313,16 @@ namespace AT.Block.New
             ApplyOffset(_previewOffset);
         }
 
-        /// <summary>全員の移動量を同じ整数に揃え、実際に移動したかを返します。</summary>
+        /// <summary>回転角または移動量を確定し、開始時から姿勢や位置が変わったかを返します。</summary>
         public bool CommitDrag()
         {
+            if (_activeRotationGroup != null)
+            {
+                BlockRotationGroup group = _activeRotationGroup;
+                _activeRotationGroup = null;
+                return group.CommitDrag();
+            }
+
             if (_dragOwner != this)
             {
                 return false;
@@ -259,6 +346,13 @@ namespace AT.Block.New
         /// <summary>どのメンバーから呼ばれても、全員と同乗者を最後の確定位置へ戻します。</summary>
         public void CancelDrag()
         {
+            if (_activeRotationGroup != null)
+            {
+                _activeRotationGroup.CancelDrag();
+                _activeRotationGroup = null;
+                return;
+            }
+
             BlockDragTarget owner = _dragOwner;
             if (owner == null)
             {
@@ -299,6 +393,11 @@ namespace AT.Block.New
         /// <summary>選択中の足場の可動区間を Scene ビューに表示します。</summary>
         private void OnDrawGizmosSelected()
         {
+            if (UsesRotation)
+            {
+                return;
+            }
+
             bool hasRail = _railDirection != Vector3.zero;
             Vector3 origin = hasRail ? _railOrigin : transform.position;
             Vector3 direction = hasRail ? _railDirection : AxisDirection;

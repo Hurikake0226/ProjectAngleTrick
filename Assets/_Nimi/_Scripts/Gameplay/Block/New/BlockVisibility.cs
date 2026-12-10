@@ -12,7 +12,7 @@ using AT.Camera.Core;
 namespace AT.Block.New
 {
     /// <summary>
-    /// ブロックの Pivot や任意の位置が、ブロックの Occupied Cells に隠れているかを調べます。
+    /// Pivot や任意の位置の遮蔽、錯視接続の両端を塞ぐ Occupied Cells を調べます。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BlockVisibility : MonoBehaviour
@@ -61,6 +61,23 @@ namespace AT.Block.New
             return camera == null ? null : FindBlockerAlongRay(camera, targetPosition, blocks, ignoredBlock: null);
         }
 
+        /// <summary>床やカーブの接続点の間に、渡り口を塞ぐ別のブロックがあるかを調べます。</summary>
+        internal static bool HasBlockerBetween(
+            GameObject firstBody, Vector3 firstPoint, GameObject secondBody, Vector3 secondPoint,
+            IReadOnlyList<BlockAuthoring> blocks)
+        {
+            Vector3 difference = secondPoint - firstPoint;
+            float distance = difference.magnitude;
+            if (distance <= BoundaryTolerance)
+            {
+                return false;
+            }
+
+            // 出発点と到着点を持つ本体は、側面にも BlockAuthoring を持つ場合があるため本体ごと除外します。
+            var ray = new Ray(firstPoint, difference / distance);
+            return FindOccupiedBoxAlongRay(ray, distance, blocks, null, firstBody, secondBody) != null;
+        }
+
         /// <summary>視線を各ブロックの座標系で調べ、対象位置までに当たる箱を探します。</summary>
         private static BlockAuthoring FindBlockerAlongRay(
             UnityCamera camera, Vector3 targetPosition, IReadOnlyList<BlockAuthoring> blocks,
@@ -75,6 +92,14 @@ namespace AT.Block.New
         public static BlockAuthoring FindBlockerAlongRay(
             Ray ray, float targetDistance, IReadOnlyList<BlockAuthoring> blocks, BlockAuthoring ignoredBlock)
         {
+            return FindOccupiedBoxAlongRay(ray, targetDistance, blocks, ignoredBlock);
+        }
+
+        /// <summary>指定距離までの線上で、除外対象を除いた最も手前の占有範囲を探します。</summary>
+        private static BlockAuthoring FindOccupiedBoxAlongRay(
+            Ray ray, float targetDistance, IReadOnlyList<BlockAuthoring> blocks, BlockAuthoring ignoredBlock,
+            GameObject ignoredNearBody = null, GameObject ignoredFarBody = null)
+        {
             float nearestDistance = targetDistance - BoundaryTolerance;
             if (nearestDistance <= 0f)
             {
@@ -85,7 +110,8 @@ namespace AT.Block.New
 
             foreach (BlockAuthoring block in blocks)
             {
-                if (block == null || block == ignoredBlock || !block.isActiveAndEnabled || block.Pivot == null)
+                if (block == null || block == ignoredBlock || !block.isActiveAndEnabled || block.Pivot == null ||
+                    block.gameObject == ignoredNearBody || block.gameObject == ignoredFarBody)
                 {
                     continue;
                 }

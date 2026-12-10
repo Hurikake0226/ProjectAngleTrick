@@ -49,6 +49,9 @@ MonoBehaviour:
   _testDestination: {fileID: 0}
   _moveSpeed: 3
   _dragThresholdPixels: 8
+  _playerBodyBounds:
+    m_Center: {x: 0, y: 0.64, z: 0}
+    m_Extent: {x: 0.28, y: 0.64, z: 0.29}
 --- !u!1001 &5739866033173202902
 PrefabInstance:
   m_ObjectHideFlags: 0
