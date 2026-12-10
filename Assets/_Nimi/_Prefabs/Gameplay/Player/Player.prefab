@@ -47,7 +47,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: AT.Player::AT.Player.New.PlayerNormalMove
   _startBlock: {fileID: 0}
   _testDestination: {fileID: 0}
-  _moveSpeed: 0.5
+  _moveSpeed: 3
+  _dragThresholdPixels: 8
 --- !u!1001 &5739866033173202902
 PrefabInstance:
   m_ObjectHideFlags: 0
