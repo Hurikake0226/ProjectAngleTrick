@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,6 +34,9 @@ namespace AT.Player.New
         // 1秒に進むワールド距離です。
         [SerializeField, Min(0.01f)] private float _moveSpeed = 0.5f;
 
+        // 小さな手ぶれをクリックとして扱うための、画面上のしきい値です。
+        [SerializeField, Min(1f)] private float _dragThresholdPixels = 8f;
+
         // クリックできる床と、遮蔽を調べる対象の一覧を持つステージです。
         private BlockConnectionStage _stage;
 
@@ -48,16 +52,51 @@ namespace AT.Player.New
         // 既存の Player/Move アクションをこのコンポーネントで受け取ります。
         private GameplayInput _input;
 
+        // 押したデバイスを保持し、同じマウスからの解放だけを受け付けます。
+        private Mouse _pressedMouse;
+
+        // クリックとして離したときに向かう床です。押した位置の上面判定で決まります。
+        private BlockAuthoring _pressedFloor;
+
+        // 押したときにモデルのColliderで選んだ足場です。ドラッグ開始まで保持します。
+        private BlockDragTarget _pressedDragTarget;
+
+        // 押したときからどれだけマウスが動いたかを測る基準点です。
+        private Vector2 _pressedPosition;
+
+        // 視点を変えたあとに、前の視点で選んだ床への移動を始めないために保持します。
+        private CameraViewKey _pressedView;
+
+        /// <summary>左ボタンを押している間の操作を区別します。</summary>
+        private enum PointerGesture
+        {
+            // 離したときに歩行を始められる状態です。
+            PendingClick,
+            // 操作が中断されたか、通常の床でクリック範囲を超えた状態です。
+            Canceled,
+            // ドラッグ対象を押したまま、しきい値を超えた状態です。
+            Dragging
+        }
+
+        // しきい値を超えた結果は、カーソルを押し始めの位置に戻しても保持します。
+        private PointerGesture _pointerGesture;
+
+        // ドラッグ開始から確定・中断まで、同じ足場を操作します。
+        private BlockDragTarget _activeDragTarget;
+
         // コンポーネントが無効になったときに、実行中の移動を止めるために保持します。
         private Coroutine _moveRoutine;
 
-        // 経路全体の移動開始から、最終到着または中断まで保持します。
+        // 歩行または足場のドラッグ中に、カメラの回転を止めます。
         private ICameraRotationLock _rotationLock;
 
         /// <summary>最後に到着したブロックです。区間の途中ではその区間の出発地点を指します。</summary>
         public BlockAuthoring CurrentBlock { get; private set; }
 
-        /// <summary>移動操作の受付を止めているかを示します。</summary>
+        /// <summary>移動でブロックの Pivot に着き、現在地を更新したときに通知します。</summary>
+        public event Action<BlockAuthoring> BlockArrived;
+
+        /// <summary>歩行や足場ドラッグのため、次の移動操作を止めているかを示します。</summary>
         public bool IsMoving => _rotationLock != null;
 
         /// <summary>経路探索とクリック判定に必要な、同じステージの参照を受け取ります。</summary>
@@ -83,7 +122,8 @@ namespace AT.Player.New
         private void OnEnable()
         {
             InputAction moveAction = _input.Player.Move;
-            moveAction.performed += OnMovePerformed;
+            moveAction.performed += OnMovePressed;
+            moveAction.canceled += OnMoveReleased;
             moveAction.Enable();
         }
 
@@ -109,7 +149,9 @@ namespace AT.Player.New
         private void OnDisable()
         {
             InputAction moveAction = _input.Player.Move;
-            moveAction.performed -= OnMovePerformed;
+            moveAction.performed -= OnMovePressed;
+            moveAction.canceled -= OnMoveReleased;
+            ClearPointerGesture();
             moveAction.Disable();
 
             if (_moveRoutine != null)
@@ -132,8 +174,34 @@ namespace AT.Player.New
             _input.Dispose();
         }
 
-        /// <summary>左クリックの画面座標から、移動先の候補となる床を探します。</summary>
-        private void OnMovePerformed(InputAction.CallbackContext context)
+        /// <summary>押している間の移動量を測り、クリックをドラッグへ切り替えます。</summary>
+        private void Update()
+        {
+            if (_pressedMouse == null)
+            {
+                return;
+            }
+
+            if (!_pressedMouse.added || !TryGetPointerCamera(out UnityCamera camera))
+            {
+                ClearPointerGesture();
+                return;
+            }
+
+            UpdatePointerGesture(_pressedMouse.position.ReadValue(), camera);
+        }
+
+        /// <summary>フォーカスが外れたとき、押したままの操作を中断します。</summary>
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                ClearPointerGesture();
+            }
+        }
+
+        /// <summary>押した位置から歩行先とドラッグ対象を求め、ボタンを離すまで保持します。</summary>
+        private void OnMovePressed(InputAction.CallbackContext context)
         {
             if (!TryGetMoveCamera(out UnityCamera camera) || context.control.device is not Mouse mouse)
             {
@@ -146,12 +214,157 @@ namespace AT.Player.New
                 return;
             }
 
-            Ray ray = camera.ScreenPointToRay(position);
             IReadOnlyList<BlockAuthoring> blocks = _stage.Blocks;
-            BlockAuthoring goalBlock = PickFloor(blocks, ray, camera.farClipPlane);
+            Ray ray = camera.ScreenPointToRay(position);
+            BlockAuthoring floor = PickFloor(blocks, ray, camera.farClipPlane);
+            BlockDragTarget dragTarget = camera.orthographic
+                ? PickDragTarget(blocks, ray, camera.farClipPlane - camera.nearClipPlane)
+                : null;
 
-            // 平行投影では、画面上の重なりから確定した錯視接続も探索に使います。
-            TryStartMove(goalBlock, camera, blocks, includeOptical: camera.orthographic);
+            if (floor == null && dragTarget == null)
+            {
+                return;
+            }
+
+            _pressedMouse = mouse;
+            _pressedFloor = floor;
+            _pressedDragTarget = dragTarget;
+            _pressedPosition = position;
+            _pressedView = _cameraDirectionService.ViewKey;
+            _pointerGesture = PointerGesture.PendingClick;
+        }
+
+        /// <summary>左ボタンを離したとき、クリックとして残った操作を歩行につなぎます。</summary>
+        private void OnMoveReleased(InputAction.CallbackContext context)
+        {
+            Mouse mouse = _pressedMouse;
+            if (mouse == null)
+            {
+                return;
+            }
+
+            if (!mouse.added || context.control?.device != mouse || mouse.leftButton.isPressed ||
+                !Application.isFocused || !TryGetPointerCamera(out UnityCamera camera))
+            {
+                ClearPointerGesture();
+                return;
+            }
+
+            Vector2 position = mouse.position.ReadValue();
+            UpdatePointerGesture(position, camera);
+
+            if (_pointerGesture == PointerGesture.Dragging)
+            {
+                bool blockMoved = _activeDragTarget.CommitDrag();
+                ClearPointerGesture();
+
+                if (blockMoved)
+                {
+                    _stage.RefreshAfterBlockMoved();
+                }
+
+                return;
+            }
+
+            bool shouldWalk = _pointerGesture == PointerGesture.PendingClick &&
+                _pressedFloor != null && camera.pixelRect.Contains(position);
+            BlockAuthoring goalBlock = _pressedFloor;
+            ClearPointerGesture();
+
+            if (shouldWalk)
+            {
+                TryStartMove(goalBlock, camera, _stage.Blocks, includeOptical: camera.orthographic);
+            }
+        }
+
+        /// <summary>最初に押した対象と確定視点で、操作を続けられるか確認します。</summary>
+        private bool TryGetPointerCamera(out UnityCamera camera)
+        {
+            camera = null;
+            if ((_pressedFloor == null && _pressedDragTarget == null) || _cameraDirectionService == null ||
+                !_pressedView.Equals(_cameraDirectionService.ViewKey))
+            {
+                return false;
+            }
+
+            if (_pointerGesture != PointerGesture.Dragging)
+            {
+                return TryGetMoveCamera(out camera);
+            }
+
+            // ドラッグ中は自分で回転ロックを持っているため、継続に必要な条件を確認します。
+            camera = _cameraDirectionService.MainCamera;
+            return _rotationLock != null && _activeDragTarget != null && _activeDragTarget.IsDragging &&
+                _stage != null && _stage.isActiveAndEnabled && camera != null && camera.orthographic &&
+                !_cameraDirectionService.IsRotating;
+        }
+
+        /// <summary>押した床のドラッグを開始するか、開始済みの足場の位置を更新します。</summary>
+        private void UpdatePointerGesture(Vector2 position, UnityCamera camera)
+        {
+            if (_pointerGesture == PointerGesture.Dragging)
+            {
+                _activeDragTarget.DragTo(position);
+                return;
+            }
+
+            if (_pointerGesture != PointerGesture.PendingClick ||
+                (position - _pressedPosition).sqrMagnitude < _dragThresholdPixels * _dragThresholdPixels)
+            {
+                return;
+            }
+
+            BlockDragTarget target = _pressedDragTarget;
+            if (target != null && target.isActiveAndEnabled && TryBeginBlockDrag(target, camera))
+            {
+                target.DragTo(position);
+                Debug.Log($"[ドラッグ開始] {target.name}", this);
+                return;
+            }
+
+            // ドラッグが始まらなくても、しきい値を超えた操作では歩行を始めません。
+            _pointerGesture = PointerGesture.Canceled;
+        }
+
+        /// <summary>回転をロックし、現在立っているブロックを足場の同乗判定に渡します。</summary>
+        private bool TryBeginBlockDrag(BlockDragTarget target, UnityCamera camera)
+        {
+            _rotationLock = _cameraDirectionService.TryLockRotation();
+            if (_rotationLock == null)
+            {
+                return false;
+            }
+
+            if (!target.TryBeginDrag(camera, _pressedPosition, _stage.Blocks, CurrentBlock, transform))
+            {
+                ReleaseCameraLock();
+                return false;
+            }
+
+            _activeDragTarget = target;
+            _pointerGesture = PointerGesture.Dragging;
+            return true;
+        }
+
+        /// <summary>解放や中断のあと、次の押下に以前の操作が引き継がれないようにします。</summary>
+        private void ClearPointerGesture()
+        {
+            if (_pointerGesture == PointerGesture.Dragging)
+            {
+                if (_activeDragTarget != null)
+                {
+                    _activeDragTarget.CancelDrag();
+                }
+
+                _activeDragTarget = null;
+                Physics.SyncTransforms();
+                ReleaseCameraLock();
+            }
+
+            _pressedMouse = null;
+            _pressedFloor = null;
+            _pressedDragTarget = null;
+            _pointerGesture = PointerGesture.Canceled;
         }
 
         /// <summary>Inspectorの確認メニューから、通常接続だけで移動を試します。</summary>
@@ -217,7 +430,39 @@ namespace AT.Player.New
             }
 
             camera = _cameraDirectionService.MainCamera;
-            return camera != null;
+            return camera != null && (!camera.orthographic || _stage.IsVisibilityReady);
+        }
+
+        /// <summary>一番手前でColliderに当たった足場が、見えていて操作できるかを調べます。</summary>
+        private static BlockDragTarget PickDragTarget(
+            IReadOnlyList<BlockAuthoring> blocks, Ray ray, float maxDistance)
+        {
+            BlockDragTarget nearestTarget = null;
+            BlockAuthoring nearestBlock = null;
+            float nearestDistance = maxDistance;
+
+            foreach (BlockAuthoring block in blocks)
+            {
+                if (!HasUsablePivot(block) || !block.TryGetComponent(out BlockDragTarget target) ||
+                    !target.TryRaycastDragCollider(ray, nearestDistance, out RaycastHit hit) ||
+                    hit.distance >= nearestDistance)
+                {
+                    continue;
+                }
+
+                nearestTarget = target;
+                nearestBlock = block;
+                nearestDistance = hit.distance;
+            }
+
+            // 先に一番手前を決めることで、操作できない足場を貫通して奥を選ぶことを防ぎます。
+            if (nearestBlock == null || !nearestBlock.IsActived ||
+                BlockVisibility.FindBlockerAlongRay(ray, nearestDistance, blocks, nearestBlock) != null)
+            {
+                return null;
+            }
+
+            return nearestTarget;
         }
 
         /// <summary>登録済みブロックの床上面から、クリック位置にある一番手前の床を選びます。</summary>
@@ -371,6 +616,7 @@ namespace AT.Player.New
                 transform.position = destinationPosition;
                 CurrentBlock = destination;
                 Debug.Log($"{CurrentBlock.name} に到着しました。", this);
+                BlockArrived?.Invoke(destination);
             }
 
             _moveRoutine = null;
@@ -381,7 +627,15 @@ namespace AT.Player.New
         private static bool CanEnter(
             BlockAuthoring block, UnityCamera camera, IReadOnlyList<BlockAuthoring> blocks)
         {
-            return HasUsablePivot(block) && BlockVisibility.FindBlocker(camera, block, blocks) == null;
+            if (!HasUsablePivot(block))
+            {
+                return false;
+            }
+
+            // 平行投影では確定時の結果を共有し、透視投影では現在のカメラ位置から判定します。
+            return camera.orthographic
+                ? block.IsActived
+                : BlockVisibility.FindBlocker(camera, block, blocks) == null;
         }
 
         /// <summary>床の選択や移動先の計算に使える停止位置があるかを確認します。</summary>

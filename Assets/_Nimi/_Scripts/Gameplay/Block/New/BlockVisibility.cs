@@ -12,7 +12,7 @@ using AT.Camera.Core;
 namespace AT.Block.New
 {
     /// <summary>
-    /// ブロックの Pivot が、別ブロックの Occupied Cells に隠れているかを調べます。
+    /// ブロックの Pivot や任意の位置が、ブロックの Occupied Cells に隠れているかを調べます。
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class BlockVisibility : MonoBehaviour
@@ -51,10 +51,31 @@ namespace AT.Block.New
                 return null;
             }
 
-            Vector3 targetPosition = target.Pivot.position;
-            Ray ray = camera.ScreenPointToRay(camera.WorldToScreenPoint(targetPosition));
-            float nearestDistance = Vector3.Dot(targetPosition - ray.origin, ray.direction) - BoundaryTolerance;
+            return FindBlockerAlongRay(camera, target.Pivot.position, blocks, target);
+        }
 
+        /// <summary>カメラから指定したワールド位置までの間にある、最も手前のブロックを返します。</summary>
+        public static BlockAuthoring FindBlockerAt(
+            UnityCamera camera, Vector3 targetPosition, IReadOnlyList<BlockAuthoring> blocks)
+        {
+            return camera == null ? null : FindBlockerAlongRay(camera, targetPosition, blocks, ignoredBlock: null);
+        }
+
+        /// <summary>視線を各ブロックの座標系で調べ、対象位置までに当たる箱を探します。</summary>
+        private static BlockAuthoring FindBlockerAlongRay(
+            UnityCamera camera, Vector3 targetPosition, IReadOnlyList<BlockAuthoring> blocks,
+            BlockAuthoring ignoredBlock)
+        {
+            Ray ray = camera.ScreenPointToRay(camera.WorldToScreenPoint(targetPosition));
+            float targetDistance = Vector3.Dot(targetPosition - ray.origin, ray.direction);
+            return FindBlockerAlongRay(ray, targetDistance, blocks, ignoredBlock);
+        }
+
+        /// <summary>指定距離より手前にある遮蔽物を調べます。選択したブロック自身は除外できます。</summary>
+        public static BlockAuthoring FindBlockerAlongRay(
+            Ray ray, float targetDistance, IReadOnlyList<BlockAuthoring> blocks, BlockAuthoring ignoredBlock)
+        {
+            float nearestDistance = targetDistance - BoundaryTolerance;
             if (nearestDistance <= 0f)
             {
                 return null;
@@ -64,7 +85,7 @@ namespace AT.Block.New
 
             foreach (BlockAuthoring block in blocks)
             {
-                if (block == null || block == target || !block.isActiveAndEnabled || block.Pivot == null)
+                if (block == null || block == ignoredBlock || !block.isActiveAndEnabled || block.Pivot == null)
                 {
                     continue;
                 }

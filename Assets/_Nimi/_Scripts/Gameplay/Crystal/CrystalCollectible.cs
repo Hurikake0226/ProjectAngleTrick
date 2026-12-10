@@ -1,3 +1,5 @@
+using System;
+
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -18,7 +20,11 @@ namespace AT.Crystal
         /// <summary>モデルの演出位置とは別に、Prefab のルートを取得と影の共通基準にします。</summary>
         public Vector3 AnchorPosition => transform.position;
 
+        /// <summary>このクリスタルを取得したかを示します。</summary>
         public bool IsCollected { get; private set; }
+
+        /// <summary>取得済み状態と取得演出を設定したあと、その取得を通知します。</summary>
+        public event Action Collected;
 
         private void Awake()
         {
@@ -67,7 +73,9 @@ namespace AT.Crystal
 
             if (_collectionEffect != null)
             {
-                ParticleSystem effect = Instantiate(_collectionEffect, transform.TransformPoint(_effectLocalOffset), Quaternion.identity);
+                ParticleSystem effect = Instantiate(
+                    _collectionEffect, transform.TransformPoint(_effectLocalOffset), Quaternion.identity);
+
                 if (effect.gameObject.scene != gameObject.scene)
                 {
                     SceneManager.MoveGameObjectToScene(effect.gameObject, gameObject.scene);
@@ -80,6 +88,7 @@ namespace AT.Crystal
                 Destroy(effect.gameObject, CollectionEffectLifetime);
             }
 
+            Collected?.Invoke();
             return true;
         }
 

@@ -37,7 +37,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _AbsorptionDensity: 0.29
+    - _AbsorptionDensity: 0.24
     - _CausticsDepthFade: 1
     - _CausticsIntensity: 0.64
     - _CausticsScale: 1.45
@@ -54,9 +54,9 @@ Material:
     - _FoamPulseStrength: 0.75
     - _FoamSoftness: 1
     - _FoamWidth: 0.32
-    - _FresnelPower: 4.5
+    - _FresnelPower: 3.8
     - _NormalSpeed: 0.23
-    - _NormalStrength: 0.25
+    - _NormalStrength: 0.24
     - _NormalTiling: 0.5
     - _ReceiveShadows: 1
     - _ReflectionStrength: 0.55
@@ -64,11 +64,11 @@ Material:
     - _RefractionEdgeFade: 0.075
     - _RefractionScale: 1
     - _RefractionSpeed: 0.4
-    - _RefractionStrength: 0.1
-    - _Smoothness: 0.84
-    - _SpecularStrength: 0.7
-    - _SubmergedFadeEnd: 5.75
-    - _SubmergedFadeStart: 0
+    - _RefractionStrength: 0.058
+    - _Smoothness: 0.66
+    - _SpecularStrength: 1.05
+    - _SubmergedFadeEnd: 5.15
+    - _SubmergedFadeStart: 0.45
     - _UseFoamTexture: 0
     - _VertexDisplacement: 0
     - _VisibilityDistance: 12
@@ -78,14 +78,14 @@ Material:
     - _WaveLengthB: 5
     - _WaveSpeed: 1
     - _WaveSpeedB: 0.62
-    - _WaveStrength: 1
+    - _WaveStrength: 1.55
     m_Colors:
-    - _AbyssColor: {r: 0, g: 0.55446917, b: 0.5754717, a: 1}
+    - _AbyssColor: {r: 0.19, g: 0.56, b: 0.75, a: 1}
     - _CausticsColor: {r: 0.46, g: 0.88, b: 0.98, a: 1}
-    - _DeepColor: {r: 0, g: 0.69444466, b: 1, a: 1}
+    - _DeepColor: {r: 0.12, g: 0.59, b: 0.78, a: 1}
     - _FoamColor: {r: 1, g: 1, b: 1, a: 1}
-    - _ShallowColor: {r: 0.38229796, g: 0.6698113, b: 0.6616632, a: 1}
-    - _SurfaceTint: {r: 0, g: 0.716665, b: 1, a: 1}
+    - _ShallowColor: {r: 0.48, g: 0.8, b: 0.8, a: 1}
+    - _SurfaceTint: {r: 0.8, g: 0.94, b: 1, a: 1}
     - _WaveDirection: {r: 1, g: 0.35, b: 0, a: 0}
     - _WaveDirectionB: {r: -0.55, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []

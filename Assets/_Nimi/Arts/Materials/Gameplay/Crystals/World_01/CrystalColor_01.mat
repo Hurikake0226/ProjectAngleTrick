@@ -43,7 +43,7 @@ Material:
     - _DecalMeshViewBias: 0
     - _DrawOrder: 0
     - _Float: 1
-    - _Power: 3
+    - _Power: 9
     - _QueueControl: 0
     - _QueueOffset: 0
     - _ScreenSpaceReflectionsContributeTransparent: 1

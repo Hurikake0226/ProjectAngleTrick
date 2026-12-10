@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 
 using UnityEngine;
@@ -9,7 +10,7 @@ using AT.Camera.Core;
 namespace AT.Block.New
 {
     /// <summary>
-    /// プレイ用ブロックを集め、カメラの確定視点に対応する接続を用意します。
+    /// プレイ用ブロックを集め、カメラの確定視点に対応する接続と表示状態を更新します。
     /// </summary>
     [DisallowMultipleComponent]
     public class BlockConnectionStage : MonoBehaviour
@@ -20,7 +21,7 @@ namespace AT.Block.New
         // マーカー間を等分し、1区間おきに描いて奥行きの差を点線で示します。
         private const int OpticalDepthSegmentCount = 16;
 
-        // カメラ制御が Awake で開始姿勢を設定する CinemachineCamera です。
+        // 接続点の投影を計算するときに参照するカメラの Transform です。
         [SerializeField] private Transform _projectionCamera;
 
         // Console で接続先を確認したいブロックを Inspector から指定します。
@@ -32,13 +33,18 @@ namespace AT.Block.New
         // このステージの接続計算に使う、VContainer 管理のサービスです。
         private BlockConnectionService _connectionService;
 
-        // カメラの回転完了を受け取り、現在の確定視点を取得します。
+        // 描画カメラの取得と、回転完了の通知に使います。
         private ICameraDirectionService _cameraDirectionService;
 
         /// <summary>
         /// 接続計算の対象を取得します。リストをコピーして返します。
         /// </summary>
         public IReadOnlyList<BlockAuthoring> Blocks => new List<BlockAuthoring>(_blocks);
+
+        /// <summary>
+        /// 現在の確定視点について、登録済みブロックの IsActived をすべて更新したかを示します。
+        /// </summary>
+        public bool IsVisibilityReady { get; private set; }
 
         /// <summary>
         /// GameplayLifetimeScope に登録された接続サービスとカメラを受け取ります。
@@ -52,7 +58,26 @@ namespace AT.Block.New
         }
 
         /// <summary>
-        /// ブロックを一度登録し、開始視点の接続と回転完了の通知を用意します。
+        /// ステージを再有効化したときに、描画カメラから遮蔽状態を取り直します。
+        /// </summary>
+        private void OnEnable()
+        {
+            if (_blocks.Count > 0)
+            {
+                StartCoroutine(RefreshVisibilityNextFrame());
+            }
+        }
+
+        /// <summary>
+        /// 一時的に無効になったステージの遮蔽状態を、移動判定から外します。
+        /// </summary>
+        private void OnDisable()
+        {
+            IsVisibilityReady = false;
+        }
+
+        /// <summary>
+        /// ブロックを一度登録し、開始視点の接続と遮蔽状態を用意します。
         /// </summary>
         private void Start()
         {
@@ -64,16 +89,15 @@ namespace AT.Block.New
                 return;
             }
 
-            if (_projectionCamera != null)
-            {
-                _cameraDirectionService.DirectionChangeCompleted += OnDirectionChangeCompleted;
-            }
-            else
+            _cameraDirectionService.DirectionChangeCompleted += OnDirectionChangeCompleted;
+
+            if (_projectionCamera == null)
             {
                 Debug.LogWarning("Projection Camera が未設定なので、通常接続を計算します。", this);
             }
 
             RebuildConnections();
+            StartCoroutine(RefreshVisibilityNextFrame());
         }
 
         /// <summary>
@@ -88,11 +112,65 @@ namespace AT.Block.New
         }
 
         /// <summary>
-        /// 回転完了の通知を受け取り、新しいカメラ姿勢で接続を作り直します。
+        /// 回転完了の通知を受け取り、確定した視点の接続と遮蔽状態を更新します。
         /// </summary>
         private void OnDirectionChangeCompleted(CameraDirection direction)
         {
+            // 新しい接続を作る前に、前の視点の遮蔽状態を移動判定から外します。
+            IsVisibilityReady = false;
+
+            if (_projectionCamera != null)
+            {
+                RebuildConnections();
+            }
+
+            if (isActiveAndEnabled)
+            {
+                StartCoroutine(RefreshVisibilityNextFrame());
+            }
+        }
+
+        /// <summary>足場の位置が確定したとき、現在の視点の接続と遮蔽状態を取り直します。</summary>
+        public void RefreshAfterBlockMoved()
+        {
+            if (!isActiveAndEnabled || _connectionService == null || _cameraDirectionService == null)
+            {
+                return;
+            }
+
+            IsVisibilityReady = false;
             RebuildConnections();
+            StartCoroutine(RefreshVisibilityNextFrame());
+        }
+
+        /// <summary>
+        /// 描画カメラの姿勢が反映されたあと、登録済みブロックの IsActived を更新します。
+        /// </summary>
+        private IEnumerator RefreshVisibilityNextFrame()
+        {
+            // Cinemachine がフレーム後半で描画カメラを更新するため、次のフレームまで待ちます。
+            yield return null;
+
+            var camera = _cameraDirectionService.MainCamera;
+            if (!isActiveAndEnabled || camera == null || _cameraDirectionService.IsRotating)
+            {
+                yield break;
+            }
+
+            foreach (BlockAuthoring block in _blocks)
+            {
+                if (block == null)
+                {
+                    continue;
+                }
+
+                bool isVisible = block.isActiveAndEnabled && block.Pivot != null &&
+                    BlockVisibility.FindBlocker(camera, block, _blocks) == null;
+                block.SetActive(isVisible);
+            }
+
+            // すべてのブロックを更新し終えてから、経路探索に使えるようにします。
+            IsVisibilityReady = true;
         }
 
         /// <summary>
@@ -130,8 +208,7 @@ namespace AT.Block.New
 
                     // 往復分のデータがあるので、IDが小さい側からの接続だけを描きます。
                     if (destination == null || source.Id >= destination.Id ||
-                        destination.Pivot == null ||
-                        connection.FromMarker == null || connection.ToMarker == null)
+                        destination.Pivot == null || connection.FromMarker == null || connection.ToMarker == null)
                     {
                         continue;
                     }
@@ -165,13 +242,14 @@ namespace AT.Block.New
             Gizmos.color = Color.magenta;
             Gizmos.DrawLine(fromPivot, fromMarker);
             Gizmos.DrawLine(toPivot, toMarker);
-            Gizmos.DrawWireSphere(fromMarker, ConnectionPointRadius);
-            Gizmos.DrawWireSphere(toMarker, ConnectionPointRadius);
+            Gizmos.DrawSphere(fromMarker, ConnectionPointRadius);
+            Gizmos.DrawSphere(toMarker, ConnectionPointRadius);
 
             for (int segmentIndex = 0; segmentIndex < OpticalDepthSegmentCount; segmentIndex += 2)
             {
                 float start = (float)segmentIndex / OpticalDepthSegmentCount;
                 float end = (float)(segmentIndex + 1) / OpticalDepthSegmentCount;
+
                 Gizmos.DrawLine(
                     Vector3.Lerp(fromMarker, toMarker, start),
                     Vector3.Lerp(fromMarker, toMarker, end));
@@ -249,6 +327,7 @@ namespace AT.Block.New
             foreach (BlockConnectionService.Connection connection in connections)
             {
                 string kind = connection.IsOptical ? "錯視" : "通常";
+
                 Debug.Log(
                     $"[{kind}] {_debugBlock.name} [{connection.FromMarker.name}] → " +
                     $"{connection.Destination.name} [{connection.ToMarker.name}]",

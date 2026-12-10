@@ -4,6 +4,16 @@
     "references": [
         "AT.Block",
         "AT.Player",
-        "Unity.RenderPipelines.Universal.Runtime"
-    ]
+        "Unity.RenderPipelines.Universal.Runtime",
+        "AT.Block.New"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }
